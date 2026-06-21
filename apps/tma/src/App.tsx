@@ -1,0 +1,82 @@
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { AppRoot } from '@telegram-apps/telegram-ui';
+import '@telegram-apps/telegram-ui/dist/styles.css';
+import { TonConnectUIProvider } from '@tonconnect/ui-react';
+import { useEffect } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { CreateDealPage } from './pages/CreateDealPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { DealDetailPage } from './pages/DealDetailPage';
+import { DisputePage } from './pages/DisputePage';
+import { HistoryPage } from './pages/HistoryPage';
+import { InvitesPage } from './pages/InvitesPage';
+import { Placeholder, Spinner } from '@telegram-apps/telegram-ui';
+
+const manifestUrl = `${window.location.origin}/tonconnect-manifest.json`;
+
+function DeeplinkHandler() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+
+    const startParam = tg?.startParam ?? new URLSearchParams(window.location.search).get('tgWebAppStartParam');
+    if (startParam?.startsWith('deal_')) {
+      const dealId = startParam.replace('deal_', '');
+      navigate(`/deals/${dealId}`, { replace: true });
+    }
+  }, [navigate]);
+
+  return null;
+}
+
+function AppRoutes() {
+  const { loading, error } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="app-shell">
+        <Spinner size="l" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="app-shell">
+        <Placeholder header="Auth error" description={error} />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <DeeplinkHandler />
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/deals/new" element={<CreateDealPage />} />
+        <Route path="/invites" element={<InvitesPage />} />
+        <Route path="/deals/:id" element={<DealDetailPage />} />
+        <Route path="/deals/:id/dispute" element={<DisputePage />} />
+        <Route path="/history" element={<HistoryPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <TonConnectUIProvider manifestUrl={manifestUrl}>
+      <AppRoot>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </AuthProvider>
+      </AppRoot>
+    </TonConnectUIProvider>
+  );
+}

@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Cell, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import type { DealDto } from '@dontrust/shared';
+import { api } from '../api/client';
+import { NavLinks, statusLabel } from '../components/NavLinks';
+import { WalletBar } from '../components/WalletBar';
+import { useAuth } from '../context/AuthContext';
+
+export function InvitesPage() {
+  const { token } = useAuth();
+  const [invites, setInvites] = useState<DealDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    void api
+      .listInvites(token)
+      .then(setInvites)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  return (
+    <div className="app-shell">
+      <h1 className="page-title">Accept deal</h1>
+      <WalletBar />
+      <NavLinks />
+
+      {loading && <Spinner size="m" />}
+      {error && <p className="error-text">{error}</p>}
+
+      {!loading && invites.length === 0 && (
+        <Placeholder header="No invites" description="Invitations appear when your @username matches." />
+      )}
+
+      <Section header="Invitations">
+        {invites.map((deal) => (
+          <Link key={deal.id} to={`/deals/${deal.id}`}>
+            <Cell
+              subtitle={`${deal.amount} ${deal.currency} from @${deal.customer?.username ?? 'customer'}`}
+              description={statusLabel(deal.status)}
+            >
+              {deal.title}
+            </Cell>
+          </Link>
+        ))}
+      </Section>
+    </div>
+  );
+}

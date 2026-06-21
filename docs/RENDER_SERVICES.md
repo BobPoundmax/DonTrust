@@ -1,0 +1,51 @@
+# Don Trust — Render services
+
+Services in **Ivan's workspace** (created 2026-06-21).
+
+| Resource | URL / Dashboard | ID |
+|----------|-----------------|-----|
+| **PostgreSQL** `dontrust-db` | [Dashboard](https://dashboard.render.com/d/dpg-d8s2nj37uimc73fsi3gg-a) | `dpg-d8s2nj37uimc73fsi3gg-a` |
+| **API** `dontrust-api` | https://dontrust-api.onrender.com | `srv-d8s2opreo5us73e1vbig` |
+| **TMA** `dontrust-tma` | https://dontrust-tma.onrender.com | `srv-d8s2nkr7uimc73fsi4rg` |
+| **Admin** `dontrust-admin` | https://dontrust-admin.onrender.com | `srv-d8s2npj7uimc73fsia70` |
+
+Repo: https://github.com/BobPoundmax/DonTrust (branch `main`)
+
+Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes all four resources).
+
+---
+
+## Before first successful deploy
+
+1. **Push code to GitHub** — Render deploys from `main`; local MVP code must be committed and pushed.
+2. **Link Postgres to API** — in [dontrust-api → Environment](https://dashboard.render.com/web/srv-d8s2opreo5us73e1vbig):
+   - Add `DATABASE_URL` → **Add from database** → `dontrust-db` → **Internal connection string**
+3. **Secrets on API** (Environment):
+   - `JWT_SECRET` — **Generate** or paste a long random string
+   - `TELEGRAM_BOT_TOKEN` — from @BotFather
+   - `CORS_ORIGIN` — already set to TMA + Admin URLs; adjust if slugs differ
+4. **Health check** (optional): set path `/health` on API service settings.
+5. **Static sites** — confirm env at build time:
+   - `VITE_API_URL` = `https://dontrust-api.onrender.com` on both `dontrust-tma` and `dontrust-admin`
+6. **TON Connect manifest** — after TMA URL is live, update `apps/tma/public/tonconnect-manifest.json` `url` field to `https://dontrust-tma.onrender.com` and redeploy TMA.
+
+---
+
+## Blueprint sync (alternative)
+
+Instead of manual MCP-created services, you can use **Blueprint** from repo:
+
+1. Dashboard → **Blueprints** → **New Blueprint Instance**
+2. Connect `BobPoundmax/DonTrust` → applies `render.yaml`
+
+If Blueprint and MCP services duplicate names, delete one set first to avoid conflicts.
+
+---
+
+## Estimated cost (Starter)
+
+- API: Starter web service
+- TMA + Admin: Static sites (free tier eligible)
+- Postgres: Basic 256MB
+
+See [Render pricing](https://render.com/pricing).

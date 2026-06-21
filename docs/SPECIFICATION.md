@@ -6,23 +6,392 @@
 
 ## Vision
 
-_What is Don Trust? Goals, audience, value proposition._
-
 - **Product name:** Don Trust
-- **Status:** Planning
-- **Summary:** _(to be defined)_
+- **Status:** MVP scaffold — TMA + API with mock blockchain (ADR-0009)
+- **Summary:** P2P escrow на TON. **TMA** — сделки, чат, действия; **archive forum + topics** — shadow для арбитража. Чат открывается после **обоих залогов**. AI-арбитры + апелляция. Залог исполнителя N%.
+
+### Problem
+
+Частные сделки между незнакомцами рискованны: заказчик боится платить до выполнения, исполнитель — работать без гарантии оплаты. Классический escrow решает удержание средств, но споры всё равно требуют медленного и дорогого человеческого арбитража.
+
+### Solution
+
+**Don Trust** — доверительный escrow на блокчейне **TON** с поддержкой **TON** и **USDT (Jetton)**. Средства заказчика блокируются в смарт-контракте до подтверждения выполнения или решения спора. Исполнитель при принятии сделки вносит **залог платформе** — процент от суммы сделки.
+
+### Value proposition
+
+- **Защита обеих сторон** — деньги на контракте, не у контрагента
+- **Прозрачность** — on-chain статусы и переводы
+- **Быстрый спор** — панель из трёх независимых AI-арбитров на разных моделях
+- **Человек как последняя инстанция** — апелляция и эскалация к админу из allowlist
+- **Устойчивая экономика** — залог исполнителя покрывает AI, инфраструктуру и арбитраж
+
+### Target users
+
+| Роль | Описание | Интерфейс |
+|------|----------|-----------|
+| **Заказчик** | Создаёт сделку, блокирует escrow, принимает результат или открывает спор | Telegram Mini App |
+| **Исполнитель** | Принимает приглашение, вносит залог, выполняет работу, загружает результат | Telegram Mini App |
+| **Админ** | Настраивает % залога; решает апелляции и эскалированные споры | Admin UI (allowlist) |
+
+**Рынок:** global.
+
+### Client channel
+
+- **Telegram Mini App** — список открытых сделок, чат, депозит, приёмка, спор, файлы/результат
+- UI: **@telegram-apps/telegram-ui** + **кастомная палитра Don Trust**
+- **Bot** — push в личку о новых сообщениях; дублирование чата в archive topic
+- **Service user (MTProto)** — **не используется**
+
+### Admin channel
+
+- **Отдельный админский интерфейс** (web-приложение или отдельный режим — TBD)
+- Доступ **только** пользователям из **allowlist админов**
+- Функции MVP:
+  - Настройка **% залога исполнителя** (default **1%**; для акций и экономики платформы)
+  - Очередь **апелляций** и **эскалированных споров** (AI разошлись или отказали)
+  - Просмотр материалов спора, переписки и решений каждого AI-арбитра
+  - Принятие финального решения (распределение средств / % возврата) → исполнение on-chain
+
+### Platform fee (залог исполнителя)
+
+При принятии сделки исполнитель блокирует **N% от суммы сделки** (default **1%**, **N настраивается в админке**).
+
+| Сценарий | Escrow заказчика | Залог исполнителя |
+|----------|------------------|-------------------|
+| Успешная сделка | Переводится исполнителю полностью | **Остаётся платформе** (не возвращается) |
+| Спор в пользу заказчика | По решению арбитража | Покрывает оплату услуг за счёт недобросовестного исполнителя |
+
+Залог — это **оплата платформе вперёд**: AI-токены (Gastón, Germán, Clemón), инфраструктура, human arbitration. Платформа получает его **в любом случае** при принятии сделки.
+
+### AI arbiters
+
+Три арбитра на разных LLM-сетях. Единогласное решение (3/3) закрывает сделку автоматически (если нет апелляции):
+
+| Модель | Имя арбитра |
+|--------|-------------|
+| GPT | Gastón |
+| Gemini | Germán |
+| Claude | Clemón |
+
+### Deal lifecycle
+
+1. **Заказчик** создаёт сделку (**дедлайн обязателен**), блокирует **escrow**, ждёт исполнителя
+2. **Исполнитель** принимает приглашение, блокирует **залог (N%)**
+3. **Оба залога on-chain** → сделка **активна** → **TMA chat** + **archive topic** (`createForumTopic`)
+4. **Активная сделка:** чат в TMA, файлы, результат, приёмка
+
+### Deadline
+
+- **Дедлайн обязателен** при создании сделки (поле в форме)
+- AI-модератор напоминает за 1 день до дедлайна, если результат не загружен
+- Дедлайн можно **перенести** по договорённости в чате (фиксация ботом → обновление в backend)
+- **Grace period:** **7 дней после дедлайна** — заказчик должен **оплатить (приёмка)** или **открыть спор**
+- Если заказчик **молчит** 7 дней после дедлайна → **auto-release**: полная сумма **escrow → исполнителю** (залог платформы — как обычно)
+- Если заказчик **открывает спор** в течение этих 7 дней → обычный dispute flow (auto-release не срабатывает)
+
+```mermaid
+flowchart TD
+    Deadline[DeadlinePassed] --> Grace[GracePeriod_7days]
+    Grace --> CustomerAction{CustomerAction?}
+    CustomerAction -->|Pay or partial accept| Release[ReleasePerAcceptance]
+    CustomerAction -->|Open dispute| Dispute[DisputeFlow]
+    CustomerAction -->|Silence| AutoRelease[AutoReleaseToExecutor]
+    Release --> Done[DealClosed]
+    Dispute --> Done
+    AutoRelease --> Done
+```
+
+### Inviting the executor
+
+Telegram Bot **не может** написать пользователю, который не нажал **Start**. Поэтому два сценария:
+
+| Сценарий | Поведение |
+|----------|-----------|
+| Исполнитель **уже в системе** (есть в базе, нажал Start) | Заказчик указывает **@username** → приглашение появляется в «Принять сделку» + push от бота |
+| Исполнитель **не в системе** | Заказчик указывает @username → создаётся **deeplink**; заказчик шарит ссылку; после Start + входа в TMA сделка видна в «Принять сделку» |
+
+Deeplink привязан к конкретной сделке. До принятия исполнителем escrow заказчика уже заблокирован.
+
+### Payment renegotiation (приёмка)
+
+На этапе **приёмки** заказчик может предложить **сумму ниже** изначальной (договорились в чате, частичное выполнение и т.п.):
+
+- **Только вниз** — увеличить сумму нельзя; для большей суммы → новая сделка
+- **Явное предупреждение** исполнителю: «Заказчик изменил изначальную сумму оплаты»
+- **Исполнитель согласен** → release на согласованную сумму; остаток escrow возвращается заказчику
+- **Исполнитель не согласен** → открывает **спор** со слайдером **1–100%** (какой % оплаты считает справедливым)
+
+Все изменения суммы и согласия **логируются** (audit trail) — доступны AI-арбитрам и админу.
+
+### Dispute flow
+
+**Кто может открыть спор:**
+
+| Инициатор | Триггер | Слайдер |
+|-----------|---------|---------|
+| **Заказчик** | Отклоняет результат / качество | **0–100%** возврата заказчику |
+| **Исполнитель** | Не согласен с пониженной суммой при приёмке | **1–100%** оплаты исполнителю |
+
+Общий процесс:
+
+1. **Спор:** сторона выставляет позицию слайдером (см. таблицу выше)
+2. **Материалы:** доказательства, переписка из чата сделки, файлы
+3. **AI-арбитраж:** Gastón, Germán, Clemón анализируют материалы
+4. **Единогласие (3/3)** → смарт-контракт исполняет решение *(если нет апелляции)*
+5. **Апелляция** — доступна **даже после единогласного решения AI** → админ-панель
+6. **Разногласие AI или «слишком сложно»** → автоматическая эскалация в админ-панель
+7. **Админ** принимает финальное решение → on-chain исполнение
+
+```mermaid
+flowchart TD
+    subgraph happy [HappyPath]
+        Deposit[DepositToEscrow] --> Work[ExecutorDelivers]
+        Work --> Confirm[CustomerAcceptance]
+        Confirm --> Release[ReleaseToExecutor]
+        Release --> PlatformFee[ExecutorDepositToPlatform]
+    end
+
+    subgraph dispute [DisputePath]
+        Deposit2[DepositToEscrow] --> Work2[ExecutorDelivers]
+        Work2 --> OpenDispute[OpenDisputeWithRefundSlider]
+        OpenDispute --> Evidence[UploadEvidenceAndChat]
+        Evidence --> AI[Gaston_German_Clemon]
+        AI --> Unanimous{Unanimous3of3?}
+        Unanimous -->|Yes| AutoClose[AutoCloseOnChain]
+        Unanimous -->|No or TooComplex| AdminPanel[AdminPanel]
+        AutoClose --> Appeal{Appeal?}
+        Appeal -->|Yes| AdminPanel
+        Appeal -->|No| Done[DealClosed]
+        AdminPanel --> FinalDecision[AdminFinalDecision]
+        FinalDecision --> Done
+    end
+```
+
+---
+
+## App navigation
+
+Telegram Mini App — структура экранов от **Dashboard**.
+
+```text
+Dashboard
+├─ Мои открытые сделки (список активных)
+├─ Создать сделку (Заказчик)
+│  ├─ Форма (сумма, ТЗ, @username, **дедлайн**)
+│  ├─ Блокировка escrow
+│  └─ Ожидание исполнителя
+├─ Принять сделку (Исполнитель)
+│  ├─ Список приглашений
+│  ├─ Просмотр ТЗ
+│  └─ Блокировка залога (N%)
+├─ Активная сделка (после обоих залогов)
+│  ├─ **Чат (TMA)**
+│  ├─ Файлы
+│  ├─ Загрузка результата (Исполнитель)
+│  └─ Приёмка (Заказчик)
+│     ├─ Полная оплата
+│     └─ Снижение суммы (только вниз) → согласие или спор исполнителя
+├─ Спор
+│  ├─ Загрузка доказательств
+│  ├─ Просмотр переписки
+│  ├─ Решение AI
+│  └─ Апелляция → админ
+└─ История сделок
+   ├─ Завершённые
+   └─ Отменённые
+```
+
+### Screen flow
+
+```mermaid
+flowchart TD
+    Dashboard[Dashboard] --> Create[CreateDeal_Customer]
+    Dashboard --> Accept[AcceptDeal_Executor]
+    Dashboard --> Active[ActiveDeal]
+    Dashboard --> Dispute[Dispute]
+    Dashboard --> History[DealHistory]
+
+    Create --> LockCustomer[LockCustomerEscrow]
+    LockCustomer --> WaitExecutor[WaitForExecutor]
+    WaitExecutor --> Accept
+
+    Accept --> ViewBrief[ViewBrief]
+    ViewBrief --> LockExecutor[LockExecutorDeposit]
+    LockExecutor --> BothDeposits{BothDepositsOnChain?}
+    BothDeposits -->|Yes| CreateTopic[CreateArchiveTopic]
+    CreateTopic --> Active
+
+    Active --> Chat[Chat]
+    Active --> Files[Files]
+    Active --> UploadResult[UploadResult]
+    UploadResult --> Acceptance[CustomerAcceptance]
+    Acceptance -->|Full payment| Complete[Completed]
+    Acceptance -->|Lower amount| Renegotiate[PaymentRenegotiation]
+    Renegotiate -->|Executor agrees| PartialPay[ReleasePartialAmount]
+    Renegotiate -->|Executor disputes| Dispute
+    PartialPay --> Complete
+    Acceptance -->|Reject quality| Dispute
+
+    Dispute --> Evidence[UploadEvidence]
+    Evidence --> AIDecision[AIDecision]
+    AIDecision -->|Unanimous| AutoClose[AutoCloseOrAppeal]
+    AIDecision -->|Split or Refuse| AdminQueue[AdminQueue]
+    AutoClose --> Appeal[AppealToAdmin]
+    Appeal --> AdminQueue
+    AdminQueue --> FinalDecision[AdminFinalDecision]
+
+    Complete --> History
+    FinalDecision --> History
+```
+
+---
+
+## Deal chat
+
+Переписка и доказательная база для арбитража. **Чат в TMA**; **shadow** — private **archive forum + topic**. **Deal group не используется.**
+
+### Когда открывается чат
+
+| Этап | Escrow заказчика | Залог исполнителя | Чат / topic |
+|------|------------------|-------------------|-------------|
+| Создание сделки | ✅ locked | — | ❌ |
+| Ожидание / приглашение | ✅ | — | ❌ |
+| Исполнитель принял, залог pending | ✅ | pending | ❌ |
+| **Оба залога on-chain** | ✅ | ✅ | ✅ **TMA chat + archive topic** |
+
+### TMA chat (живой чат)
+
+- UI чата внутри экрана **Активная сделка**
+- **Dashboard** показывает **список открытых сделок** пользователя
+- Сообщения: текст, ссылки, фото, документы (PDF, ZIP…), Figma как **ссылка** + опционально экспорт PDF/PNG
+- **Real-time:** WebSocket или polling
+- **Уведомления:** bot DM + deep link в TMA при новом сообщении
+- **Edit / delete** в TMA → audit trail в topic (`✏️ EDIT`, `🗑 DELETED` + timestamp)
+
+### Archive forum (shadow)
+
+Bot **не создаёт** forum — только **topics** в существующих forum. Forum создаётся **разово вручную** (см. Setup).
+
+**Env:**
+
+```env
+ARCHIVE_FORUM_LIST_IDS=-100111,-100222,-100333
+```
+
+| Аспект | Решение |
+|--------|---------|
+| Список forum | `ARCHIVE_FORUM_LIST_IDS` — comma-separated `chat_id`, порядок = приоритет |
+| Topic на сdeal | `createForumTopic` после **обоих залогов** |
+| Mirror | Каждое сообщение TMA → `sendMessage` в topic (`message_thread_id`) |
+| AI-суммаризация | **Lazy AI:** раз в час ИЛИ каждые 50 сообщений |
+| Спор | Export topic + DB → Gastón / Germán / Clemón |
+| Retention | Topic **30 дней** после закрытия → `deleteForumTopic` |
+| Ёмкость | ~**1000** active topics / forum (практический лимит) |
+
+### Forum routing (backend)
+
+```text
+1. Считать active topics per forum_id (из DB)
+2. Порог ~900 topics → forum «почти полон»
+3. Выбрать первый forum из ARCHIVE_FORUM_LIST_IDS с free slots
+4. createForumTopic на выбранном forum
+5. Сохранить deal ↔ (forum_chat_id, thread_id)
+
+Если все forum в списке полны:
+  → alert админу
+  → разово создать ARCHIVE_FORUM_N в Telegram (Topics on)
+  → добавить bot admin (can_manage_topics)
+  → append chat_id в ARCHIVE_FORUM_LIST_IDS
+```
+
+Bot **не может** создать новый forum programmatically — только human **one-time setup** нового forum в списке.
+
+### One-time forum setup (checklist)
+
+1. Создать **private supergroup** «DonTrust Archive N»
+2. **Enable Topics** (forum mode)
+3. Добавить **@DonTrustBot** admin: Post Messages, Manage Topics, Delete Messages
+4. Скопировать `chat_id` → append в `ARCHIVE_FORUM_LIST_IDS`
+5. Создатель может **выйти** — bot остаётся единственным оператором archive
+
+### AI-модератор (TMA chat)
+
+**Режим 1 — Пассивный (~90%):** lazy summary TMA-переписки в topic (~$0.01/сdeal)
+
+**Режим 2 — Активный (~10%):** триггеры → сообщение в **TMA chat** и/или bot DM:
+
+| Триггер | Действие |
+|---------|----------|
+| Дедлайн через 1 день, результат не загружен | 🔔 Напоминание исполнителю |
+| Договорённость о переносе дедлайна | ✅ Зафиксировано + update deadline в backend |
+| Оскорбления | 🛑 Правила + направление в спор через TMA |
+
+```mermaid
+flowchart LR
+    BothDeposits[BothDepositsConfirmed] --> Topic[CreateForumTopic]
+    BothDeposits --> TMAChat[TMAChatOpen]
+
+    TMAChat --> Backend[BackendAPI]
+    Backend --> DB[(MessagesDB)]
+    Backend --> Mirror[BotMirrorToTopic]
+    Mirror --> Topic
+
+    Backend --> LazyAI[LazyAI_Summary]
+    LazyAI --> Topic
+    LazyAI --> Mod[ActiveModerator]
+    Mod --> TMAChat
+
+    Backend --> BotDM[BotDMNotify]
+
+    Dispute[DisputeOpened] --> Export[ExportTopicAndDB]
+    Export --> Arbiters[Gaston_German_Clemon]
+
+    Close[DealClosed] --> Retain30[TopicRetention30Days]
+    Retain30 --> DeleteTopic[DeleteForumTopic]
+```
 
 ---
 
 ## Scope
 
-### In scope
+### In scope (MVP)
 
-- _(to be defined)_
+- **Telegram Mini App** с навигацией Dashboard (см. App navigation)
+- UI: нативная Telegram UI-библиотека + **кастомная палитра Don Trust**
+- **Создать сделку:** форма (**обязательный дедлайн**), @username, блокировка escrow
+- **Auto-release:** 7 дней после дедлайна без действий заказчика → escrow исполнителю
+- **Приглашение:** in-app для известных пользователей; **deeplink** для новых (до Start)
+- **Принять сделку:** список приглашений, просмотр ТЗ, блокировка залога исполнителя (N%)
+- **Dashboard:** список **открытых сделок**
+- **TMA chat** после **обоих залогов** on-chain; mirror в archive topic
+- **ARCHIVE_FORUM_LIST_IDS** + backend routing по free topic slots (~1000/forum)
+- **Без deal group**, **без service user**
+- Archive: mirror, edits, lazy AI summary; 30-day topic retention
+- **AI-модератор** в TMA chat (passive / active)
+- **Активная сделка:** чат, файлы, результат, приёмка
+- **Пересмотр суммы:** только вниз на приёмке; согласие исполнителя или его спор (1–100%)
+- **Спор:** доказательства, переписка, решение AI, апелляция
+- **История:** завершённые и отменённые сделки
+- **Админ-панель:** настройка N% залога; очередь апелляций и эскалаций; финальное решение
+- **Allowlist админов**
+- Депозиты: escrow заказчика + залог исполнителя; **TON** или **USDT Jetton**
+- AI-арбитраж: Gastón / Germán / Clemón; слайдеры 0–100% (заказчик) / 1–100% (исполнитель)
+- TON Connect (кошелёк из Mini App)
 
-### Out of scope
+### Out of scope (MVP)
 
-- _(to be defined)_
+- Отдельный публичный web-сайт / standalone mobile app для клиентов
+- Фиатные платежи и банковские интеграции
+- Другие блокчейны (кроме TON)
+- Другие токены (кроме TON и USDT Jetton)
+- B2B / корпоративные сценарии
+- Многосторонние сделки (>2 участников)
+- Self-service регистрация админов
+- Возврат залога исполнителю (залог всегда остаётся платформе)
+- Telegram deal group на сделку
+- MTProto service user pool
+- Увеличение суммы сделки после создания (только новая сделка)
 
 ---
 
@@ -32,15 +401,50 @@ _High-level components, data flow, technology stack._
 
 | Layer | Choice | Notes |
 |-------|--------|-------|
-| Frontend | _TBD_ | |
-| Backend | _TBD_ | |
-| Database | _TBD_ | |
-| Hosting | Render | MCP and skills configured |
+| Client UI | Telegram Mini App | `@telegram-apps/sdk` + `@telegram-apps/telegram-ui` (или экв.) |
+| Client theme | Don Trust palette | Кастомные CSS-переменные поверх нативных компонентов |
+| Admin UI | _TBD_ | Отдельное web-приложение или admin-роут; allowlist-gated |
+| Admin auth | Allowlist | Доступ только пользователям из списка админов |
+| Platform | Telegram Bot + Mini App | Bot only; no MTProto service user |
+| Deal chat | TMA in-app chat | Открывается после обоих залогов |
+| Shadow archive | Forum list + topics | `ARCHIVE_FORUM_LIST_IDS`; ~1000 topics/forum |
+| Blockchain | TON | Escrow + platform fee smart contracts |
+| Tokens | TON, USDT Jetton | Только эти два |
+| Wallet | TON Connect | Из Mini App |
+| Backend | Hono + Node.js + Prisma | REST API; mock blockchain MVP (ADR-0009) |
+| Database | PostgreSQL | Users, deals, messages, mock tx, disputes |
+| AI | GPT, Gemini, Claude | Gastón / Germán / Clemón; lazy summarization TMA chat |
+| Hosting | Render | MCP and skills configured (ADR-0001) |
 | Repository | GitHub `BobPoundmax/DonTrust` | Private |
 
 ### Diagram
 
-_(Add architecture diagram when components are decided.)_
+```mermaid
+flowchart LR
+    subgraph clients [ClientChannel]
+        Customer[Customer] --> MiniApp[TelegramMiniApp]
+        Executor[Executor] --> MiniApp
+    end
+
+    subgraph adminChannel [AdminChannel]
+        Admin[Admin_Allowlist] --> AdminPanel[AdminPanel]
+    end
+
+    MiniApp --> TONConnect[TONConnect]
+    TONConnect --> EscrowSC[EscrowSmartContract]
+    MiniApp --> Backend[BackendAPI]
+    Backend --> TMAChat[TMAChat]
+    Backend --> Mirror[BotMirrorToTopic]
+    Mirror --> ArchiveTopic[ArchiveForumTopic]
+    Backend --> BotDM[BotDMNotify]
+    AdminPanel --> Backend
+    Backend --> GPT[Gaston_GPT]
+    Backend --> Gemini[German_Gemini]
+    Backend --> Claude[Clemon_Claude]
+    Backend --> EscalationQueue[EscalationQueue]
+    EscalationQueue --> AdminPanel
+    EscrowSC --> TONNetwork[TONNetwork]
+```
 
 ---
 
@@ -60,16 +464,124 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - Private GitHub repo `BobPoundmax/DonTrust`
 - **Alternatives considered:** Public repo; project-local skills; local render-mcp-server binary
 
+### ADR-0002 — Product foundation
+
+- **Date:** 2026-06-20
+- **Context:** Нужно зафиксировать продуктовое видение перед разработкой.
+- **Decision:**
+  - P2P escrow на TON (TON + USDT Jetton)
+  - Global market
+  - AI-арбитраж: GPT/Gastón, Gemini/Germán, Claude/Clemón; единогласие → auto-close
+  - Эскалация в админ-панель при разногласии AI или отказе
+  - Слайдер частичного возврата 0–100% при споре
+- **Alternatives considered:** Фиатный escrow; ручной арбитраж без AI; один AI-арбитр
+
+### ADR-0003 — Client and admin UI channels
+
+- **Date:** 2026-06-20
+- **Context:** Нужен канал для пользователей и отдельный интерфейс для эскалированных споров.
+- **Decision:**
+  - **Клиенты** (заказчик, исполнитель) → **Telegram Mini App**
+  - UI на **нативной Telegram UI-библиотеке** с **кастомной цветовой палитрой** Don Trust
+  - **Админы** → отдельный **admin UI** с доступом по **allowlist**
+  - Админ-панель: очередь споров, где AI не достигли единогласия или ушли в отказ; финальное решение и on-chain исполнение
+- **Alternatives considered:** Standalone web/mobile для клиентов; один UI для всех ролей; self-service admin registration
+
+### ADR-0004 — Executor deposit and appeals
+
+- **Date:** 2026-06-20
+- **Context:** Платформе нужен устойчивый доход и защита заказчика при недобросовестном исполнителе; пользователям — право оспорить решение AI.
+- **Decision:**
+  - Исполнитель при принятии сделки блокирует **N% от суммы** (default **1%**)
+  - **N настраивается в админке** (акции, экономика)
+  - Залог **не возвращается** — всегда остаётся платформе (AI, инфра, human arbitration)
+  - При успешной сделке исполнитель получает **полную сумму escrow**; залог — отдельно платформе
+  - При споре в пользу заказчика залог покрывает оплату услуг за счёт исполнителя
+  - **Апелляция** доступна **после единогласного решения AI** → эскалация к админу
+  - Автоэскалация при разногласии AI или отказе («слишком сложно»)
+- **Alternatives considered:** Возврат залога при успехе; фиксированная комиссия с заказчика; запрет апелляции после AI
+
+### ADR-0005 — Invitations and payment renegotiation
+
+- **Date:** 2026-06-20
+- **Context:** Telegram Bot не может писать пользователям без Start; нужен механизм частичной оплаты при договорённости в чате.
+- **Decision:**
+  - Приглашение по **@username**; если исполнителя нет в базе → **deeplink** на сделку (шарит заказчик)
+  - На **приёмке** заказчик может снизить сумму (**только вниз**); увеличение → новая сделка
+  - Исполнитель **соглашается** → partial release; **не соглашается** → спор со слайдером **1–100%** оплаты
+  - Заказчик при **отклонении качества** → спор со слайдером **0–100%** возврата
+  - Все изменения суммы логируются для арбитража
+- **Alternatives considered:** Только заказчик инициирует спор; фиксированная сумма без пересмотра; публичная доска заказов вместо username
+
+### ADR-0006 — Deal chat and archive forum *(superseded by ADR-0008)*
+
+- **Date:** 2026-06-20
+- **Status:** Superseded
+- **Note:** Первоначально: Telegram deal group + archive topic. Заменено ADR-0008.
+
+### ADR-0008 — TMA chat and archive forum list
+
+- **Date:** 2026-06-20
+- **Context:** Deal group упирается в 50 groups/day и ops service user; нужен scale через forum topics без MTProto.
+- **Decision:**
+  - **Чат** → **TMA in-app**; открывается только после **обоих залогов** on-chain
+  - **Dashboard** → список **открытых сделок**
+  - **Shadow archive** → forum + **1 topic/deal**; bot mirror сообщений + edits
+  - **Forums:** `ARCHIVE_FORUM_LIST_IDS`; backend выбирает forum с free slots (~900/1000 threshold)
+  - Все forum full → alert admin → manual create ARCHIVE_FORUM_N → append в list
+  - **Bot** создаёт topics; **не** создаёт forum (one-time human setup)
+  - **No deal group**, **no service user**; bot DM для уведомлений
+  - AI-модератор + lazy summary; topic retention 30 days
+- **Alternatives considered:** Deal group; MAIN/BACKUP env; chat до залога исполнителя
+
+### ADR-0009 — MVP mock blockchain + real TON Connect
+
+- **Date:** 2026-06-21
+- **Context:** Нужен end-to-end TMA + API до готовности смарт-контрактов.
+- **Decision:**
+  - **Stack:** TypeScript monorepo — `apps/tma` (Vite React), `apps/api` (Hono + Prisma), `packages/shared`
+  - **Hosting:** Render — static site (TMA) + web service (API) + PostgreSQL
+  - **`MOCK_BLOCKCHAIN=true`:** депозиты, release, auto-release — state transitions + `mock_transactions`; без on-chain tx
+  - **TON Connect:** реальное подключение кошелька (testnet); адрес сохраняется в `users.wallet_address`; UI требует wallet перед mock deposit
+  - **Auth:** Telegram `initData` → JWT
+  - **Chat:** polling 3s; archive mirror / Bot DM / real AI — вне этой итерации
+  - **Dispute:** mock AI (2s delay, unanimous stub)
+- **Alternatives considered:** NestJS; Python FastAPI; fake wallet address input без TON Connect
+
+### ADR-0007 — Mandatory deadline and auto-release
+
+- **Date:** 2026-06-20
+- **Context:** Нужен дедлайн для AI-напоминаний; защита исполнителя от «молчащего» заказчика после сдачи работы.
+- **Decision:**
+  - **Дедлайн обязателен** при создании сделки
+  - Перенос дедлайна — по договорённости в чате, фиксация ботом
+  - **7 дней после дедлайна** (grace period): заказчик **оплачивает** или **открывает спор**
+  - **Молчание** → **auto-release** полного escrow исполнителю; залог платформе — как обычно
+  - **Спор в grace period** → обычный dispute flow, auto-release отменяется
+- **Alternatives considered:** Бессрочное ожидание приёмки; auto-release сразу в день дедлайна; auto-release без права спора
+
 ---
 
 ## Open questions
 
 _Unresolved items for future sessions._
 
-1. What is the core product functionality of Don Trust?
-2. Target users and primary use cases?
-3. Preferred tech stack (languages, frameworks)?
-4. MVP scope and timeline?
+1. Язык смарт-контрактов: FunC vs Tact vs другой
+2. Admin UI: отдельное web-приложение vs admin-роут в том же деплое
+3. Формат allowlist: Telegram user ID, username, или оба; где хранится (env, DB)
+4. Конкретная цветовая палитра Don Trust (primary, accent, background)
+5. Telegram Bot: команды, deep links, push-уведомления о статусах спора
+6. Критерии «слишком сложное дело» для AI
+7. MVP timeline и первый тип сделки (услуга vs товар)
+8. Юридическая модель (disclaimer, jurisdiction)
+9. On-chain логика partial release, auto-release и распределения залога
+10. Срок апелляции после решения AI (лимит по времени?)
+11. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
+12. Формат deeplink (payload в `startapp`, срок жизни ссылки)
+13. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
+14. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
+15. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
+16. Порог «forum almost full» (900 vs 950 active topics)
 
 ---
 
@@ -78,3 +590,10 @@ _Unresolved items for future sessions._
 | Date | Change |
 |------|--------|
 | 2026-06-20 | Initial specification template and infrastructure scaffolding |
+| 2026-06-20 | Vision, MVP scope, architecture, ADR-0002 (product), ADR-0003 (Telegram Mini App + admin allowlist) |
+| 2026-06-20 | App navigation, executor deposit (ADR-0004), appeals, chat/files, updated dispute flow |
+| 2026-06-20 | Invitations + deeplink (ADR-0005), payment renegotiation, dual dispute sliders |
+| 2026-06-20 | Deal chat, archive forum+topics, AI moderator (ADR-0006), Telegram group limits |
+| 2026-06-20 | Mandatory deadline + 7-day auto-release (ADR-0007) |
+| 2026-06-20 | TMA chat, ARCHIVE_FORUM_LIST_IDS, chat after both deposits (ADR-0008); no deal group / service user |
+| 2026-06-21 | TMA + Hono API MVP with mock blockchain and real TON Connect (ADR-0009); monorepo scaffold |

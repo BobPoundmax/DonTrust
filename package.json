@@ -1,0 +1,24 @@
+{
+  "name": "dontrust",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run build -w @dontrust/tma && npm run build -w @dontrust/admin",
+    "lint": "turbo run lint",
+    "db:generate": "npm run db:generate -w @dontrust/api",
+    "db:migrate": "npm run db:migrate -w @dontrust/api",
+    "db:push": "npm run db:push -w @dontrust/api"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "npm@10.9.2"
+}

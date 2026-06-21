@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  telegramId    String   @unique @map("telegram_id")
+  username      String?
+  firstName     String?  @map("first_name")
+  walletAddress String?  @map("wallet_address")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  customerDeals Deal[]    @relation("CustomerDeals")
+  executorDeals Deal[]    @relation("ExecutorDeals")
+  messages      Message[]
+  disputes      Dispute[] @relation("DisputeInitiator")
+
+  @@map("users")
+}
+
+model Deal {
+  id               String   @id @default(cuid())
+  status           String
+  title            String
+  description      String
+  amount           Decimal  @db.Decimal(18, 9)
+  agreedAmount     Decimal? @map("agreed_amount") @db.Decimal(18, 9)
+  currency         String
+  deadline         DateTime
+  depositPercent   Int      @default(1) @map("deposit_percent")
+  executorUsername String   @map("executor_username")
+  customerId       String   @map("customer_id")
+  executorId       String?  @map("executor_id")
+  resultNote       String?  @map("result_note")
+  resultUrl        String?  @map("result_url")
+  graceStartedAt   DateTime? @map("grace_started_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  customer         User     @relation("CustomerDeals", fields: [customerId], references: [id])
+  executor         User?    @relation("ExecutorDeals", fields: [executorId], references: [id])
+  messages         Message[]
+  mockTransactions MockTransaction[]
+  dispute          Dispute?
+
+  @@index([customerId])
+  @@index([executorId])
+  @@index([status])
+  @@map("deals")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  dealId    String   @map("deal_id")
+  senderId  String   @map("sender_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  deal   Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id])
+
+  @@index([dealId, createdAt])
+  @@map("messages")
+}
+
+model MockTransaction {
+  id            String   @id @default(cuid())
+  dealId        String   @map("deal_id")
+  type          String
+  mockTxHash    String   @map("mock_tx_hash")
+  walletAddress String   @map("wallet_address")
+  amount        Decimal? @db.Decimal(18, 9)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@map("mock_transactions")
+}
+
+model Dispute {
+  id            String    @id @default(cuid())
+  dealId        String    @unique @map("deal_id")
+  initiatorId   String    @map("initiator_id")
+  sliderPercent Int       @map("slider_percent")
+  reason        String?
+  mockAiResult  Json?     @map("mock_ai_result")
+  resolvedAt    DateTime? @map("resolved_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  deal      Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  initiator User @relation("DisputeInitiator", fields: [initiatorId], references: [id])
+
+  @@map("disputes")
+}

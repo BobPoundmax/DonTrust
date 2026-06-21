@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: dontrust
+      POSTGRES_PASSWORD: dontrust
+      POSTGRES_DB: dontrust
+    volumes:
+      - dontrust_pg:/var/lib/postgresql/data
+
+volumes:
+  dontrust_pg:

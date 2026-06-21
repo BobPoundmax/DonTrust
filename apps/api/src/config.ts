@@ -1,0 +1,19 @@
+export function getEnv(key: string, fallback?: string): string {
+  const value = process.env[key] ?? fallback;
+  if (value === undefined) {
+    throw new Error(`Missing required env: ${key}`);
+  }
+  return value;
+}
+
+export const config = {
+  port: Number(process.env.PORT ?? 3001),
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  databaseUrl: process.env.DATABASE_URL ?? '',
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
+  jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
+  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  mockBlockchain: process.env.MOCK_BLOCKCHAIN !== 'false',
+  depositPercentDefault: Number(process.env.DEPOSIT_PERCENT_DEFAULT ?? 1),
+  gracePeriodDays: Number(process.env.GRACE_PERIOD_DAYS ?? 7),
+};

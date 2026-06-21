@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: dontrust-api
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    buildCommand: npm ci && npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run db:deploy -w @dontrust/api
+    startCommand: npm run start -w @dontrust/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MOCK_BLOCKCHAIN
+        value: "true"
+      - key: DEPOSIT_PERCENT_DEFAULT
+        value: "1"
+      - key: GRACE_PERIOD_DAYS
+        value: "7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dontrust-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+  - type: web
+    name: dontrust-tma
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npm run build -w @dontrust/tma
+    staticPublishPath: apps/tma/dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: dontrust-admin
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npm run build -w @dontrust/admin
+    staticPublishPath: apps/admin/dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: dontrust-db
+    plan: basic-256mb
+    region: oregon
+    databaseName: dontrust
+    user: dontrust

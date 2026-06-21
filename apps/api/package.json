@@ -1,0 +1,28 @@
+{
+  "name": "@dontrust/api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc && prisma generate",
+    "start": "node dist/index.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "db:deploy": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@dontrust/shared": "*",
+    "@hono/node-server": "^1.14.4",
+    "@prisma/client": "^6.9.0",
+    "hono": "^4.7.11",
+    "jose": "^6.0.11"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "prisma": "^6.9.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

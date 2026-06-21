@@ -19,3 +19,9 @@ Thumbs.db
 # Agent skills (installed globally in ~/.cursor/skills/)
 .agents/
 skills-lock.json
+
+# Turbo
+.turbo/
+
+# TypeScript
+*.tsbuildinfo

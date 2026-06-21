@@ -1,54 +1,48 @@
 # Don Trust
 
-Planning and development workspace for **Don Trust**.
+P2P escrow on TON — Telegram Mini App + API.
 
 ## Status
 
-Infrastructure scaffolding — application design in progress.
+**MVP scaffold:** TMA + REST API with mock blockchain (`MOCK_BLOCKCHAIN=true`) and real TON Connect wallet binding.
 
-## Documentation
+Product spec: [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)
 
-All product and architecture decisions live in **[`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)**. Read it before making changes; update Decisions and Changelog after agreed changes.
+## Quick start
 
-See [`docs/README.md`](docs/README.md) for the documentation workflow.
+See **[`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md)** for PostgreSQL, env vars, and running locally.
 
-## Repository
-
-- **GitHub:** [BobPoundmax/DonTrust](https://github.com/BobPoundmax/DonTrust) (private)
-
-## Local setup
-
-### Render MCP (Cursor)
-
-See **[`docs/RENDER_SETUP.md`](docs/RENDER_SETUP.md)** for full steps (API key, env var, troubleshooting).
-
-Quick start:
-
-   ```powershell
-   [System.Environment]::SetEnvironmentVariable('RENDER_API_KEY', 'rnd_your_key_here', 'User')
-   ```
-
-3. Restart Cursor and verify in Settings → Tools & MCP.
-
-Project MCP config: `.cursor/mcp.json` (uses `${env:RENDER_API_KEY}`, not committed secrets).
-
-### Render skills
-
-Render agent skills are installed globally in `~/.cursor/skills/` from [render-oss/skills](https://github.com/render-oss/skills).
-
-Update skills:
-
-```bash
-render skills update
+```powershell
+npm install
+docker compose up -d
+copy .env.example .env
+npm run db:deploy -w @dontrust/api
+npm run dev
 ```
 
-Or reinstall via Render CLI: `render skills install`.
+- TMA: http://localhost:5173 (`?devRole=executor` for executor dev user)
+- API: http://localhost:3001/health
 
 ## Structure
 
 ```text
 DonTrust/
-├── docs/           # Specification and project documentation
-├── .cursor/        # Cursor MCP and rules
-└── README.md
+├── apps/
+│   ├── api/          # Hono REST API + Prisma
+│   └── tma/          # Vite React Telegram Mini App
+├── packages/
+│   └── shared/       # Shared types and constants
+├── docs/
+├── render.yaml       # Render Blueprint
+└── docker-compose.yml
 ```
+
+## Deploy (Render)
+
+Services are provisioned in Render — see **[`docs/RENDER_SERVICES.md`](docs/RENDER_SERVICES.md)** for URLs and post-create checklist.
+
+Blueprint: [`render.yaml`](render.yaml)
+
+## Repository
+
+- **GitHub:** [BobPoundmax/DonTrust](https://github.com/BobPoundmax/DonTrust) (private)
