@@ -1,0 +1,24 @@
+---
+description: Enforce specification as source of truth before architectural or code changes
+alwaysApply: true
+---
+
+# Specification source of truth
+
+`docs/SPECIFICATION.md` is the authoritative document for Don Trust vision, scope, architecture, and decisions.
+
+## Before making changes
+
+1. Read `docs/SPECIFICATION.md` (at least Vision, Scope, Architecture, Decisions, and Open questions).
+2. Ensure the planned change aligns with documented scope and decisions.
+3. If the change conflicts with the spec, discuss with the user and update the spec first.
+
+## After agreed decisions
+
+1. Add an ADR entry under **Decisions** in `docs/SPECIFICATION.md`.
+2. Remove resolved items from **Open questions**.
+3. Add a row to **Changelog** with date and summary.
+
+## When discussing architecture
+
+Propose updates to the **Architecture** section before implementing structural changes.
