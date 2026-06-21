@@ -20,15 +20,15 @@ See [`docs/README.md`](docs/README.md) for the documentation workflow.
 
 ### Render MCP (Cursor)
 
-1. Create an API key in [Render Dashboard → Account Settings → API Keys](https://dashboard.render.com/u/settings#api-keys).
-2. Set the user environment variable (PowerShell):
+See **[`docs/RENDER_SETUP.md`](docs/RENDER_SETUP.md)** for full steps (API key, env var, troubleshooting).
+
+Quick start:
 
    ```powershell
    [System.Environment]::SetEnvironmentVariable('RENDER_API_KEY', 'rnd_your_key_here', 'User')
    ```
 
-3. Restart Cursor.
-4. Verify: Settings → Tools & MCP → `render` server is connected.
+3. Restart Cursor and verify in Settings → Tools & MCP.
 
 Project MCP config: `.cursor/mcp.json` (uses `${env:RENDER_API_KEY}`, not committed secrets).
 
