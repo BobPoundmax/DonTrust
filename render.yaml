@@ -5,7 +5,7 @@ services:
     plan: starter
     region: oregon
     branch: main
-    buildCommand: npm ci && npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run db:deploy -w @dontrust/api
+    buildCommand: npm ci --include=dev && npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run db:deploy -w @dontrust/api
     startCommand: npm run start -w @dontrust/api
     healthCheckPath: /health
     envVars:
@@ -25,6 +25,8 @@ services:
         generateValue: true
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      - key: TELEGRAM_BOT_ADMIN_TOKEN
+        sync: false
       - key: CORS_ORIGIN
         sync: false
 
@@ -32,7 +34,7 @@ services:
     name: dontrust-tma
     runtime: static
     branch: main
-    buildCommand: npm ci && npm run build -w @dontrust/tma
+    buildCommand: npm ci --include=dev && npm run build -w @dontrust/tma
     staticPublishPath: apps/tma/dist
     envVars:
       - key: VITE_API_URL
@@ -46,7 +48,7 @@ services:
     name: dontrust-admin
     runtime: static
     branch: main
-    buildCommand: npm ci && npm run build -w @dontrust/admin
+    buildCommand: npm ci --include=dev && npm run build -w @dontrust/admin
     staticPublishPath: apps/admin/dist
     envVars:
       - key: VITE_API_URL

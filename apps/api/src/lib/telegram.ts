@@ -9,13 +9,25 @@ export interface TelegramUser {
   language_code?: string;
 }
 
-export function validateInitData(initData: string): TelegramUser {
-  if (!config.telegramBotToken && config.nodeEnv === 'development') {
+export type TelegramBotKind = 'client' | 'admin';
+
+function botTokenFor(kind: TelegramBotKind): string {
+  return kind === 'admin' ? config.telegramBotAdminToken : config.telegramBotToken;
+}
+
+export function validateInitData(
+  initData: string,
+  kind: TelegramBotKind = 'client',
+): TelegramUser {
+  const botToken = botTokenFor(kind);
+
+  if (!botToken && config.nodeEnv === 'development') {
     return parseInitDataUnsafe(initData);
   }
 
-  if (!config.telegramBotToken) {
-    throw new Error('TELEGRAM_BOT_TOKEN is required');
+  const envName = kind === 'admin' ? 'TELEGRAM_BOT_ADMIN_TOKEN' : 'TELEGRAM_BOT_TOKEN';
+  if (!botToken) {
+    throw new Error(`${envName} is required`);
   }
 
   const params = new URLSearchParams(initData);
@@ -28,9 +40,7 @@ export function validateInitData(initData: string): TelegramUser {
   const entries = [...params.entries()].sort(([a], [b]) => a.localeCompare(b));
   const dataCheckString = entries.map(([k, v]) => `${k}=${v}`).join('\n');
 
-  const secretKey = createHmac('sha256', 'WebAppData')
-    .update(config.telegramBotToken)
-    .digest();
+  const secretKey = createHmac('sha256', 'WebAppData').update(botToken).digest();
 
   const calculatedHash = createHmac('sha256', secretKey)
     .update(dataCheckString)

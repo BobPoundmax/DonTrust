@@ -57,6 +57,23 @@ app.post('/auth/telegram', async (c) => {
   return c.json({ token, user: toUserDto(user) });
 });
 
+app.post('/auth/telegram-admin', async (c) => {
+  const body = await c.req.json<{ initData: string }>();
+  if (!body.initData) {
+    throw new HTTPException(400, { message: 'initData required' });
+  }
+
+  const tgUser = validateInitData(body.initData, 'admin');
+  const user = await upsertUserFromTelegram({
+    telegramId: String(tgUser.id),
+    username: tgUser.username,
+    firstName: tgUser.first_name,
+  });
+
+  const token = await signToken({ sub: user.id, telegramId: user.telegramId });
+  return c.json({ token, user: toUserDto(user) });
+});
+
 app.use('/me', authMiddleware);
 app.use('/me/*', authMiddleware);
 app.use('/deals', authMiddleware);

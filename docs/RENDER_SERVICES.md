@@ -22,7 +22,8 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
    - Add `DATABASE_URL` → **Add from database** → `dontrust-db` → **Internal connection string**
 3. **Secrets on API** (Environment):
    - `JWT_SECRET` — **Generate** or paste a long random string
-   - `TELEGRAM_BOT_TOKEN` — from @BotFather
+   - `TELEGRAM_BOT_TOKEN` — from @BotFather (client TMA bot)
+   - `TELEGRAM_BOT_ADMIN_TOKEN` — from @BotFather (separate admin bot / admin Mini App)
    - `CORS_ORIGIN` — already set to TMA + Admin URLs; adjust if slugs differ
 4. **Health check** (optional): set path `/health` on API service settings.
 5. **Static sites** — confirm env at build time:
