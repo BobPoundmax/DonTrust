@@ -16,7 +16,7 @@ export function CreateDealPage() {
     title: '',
     description: '',
     amount: '',
-    currency: Currency.TON,
+    currency: Currency.USDT,
     deadline: '',
     executorUsername: '',
   });
@@ -94,8 +94,8 @@ export function CreateDealPage() {
             setForm({ ...form, currency: e.target.value as CreateDealRequest['currency'] })
           }
         >
-          <option value={Currency.TON}>TON</option>
           <option value={Currency.USDT}>USDT</option>
+          <option value={Currency.TON}>TON</option>
         </Select>
         <Input
           header="Executor @username"

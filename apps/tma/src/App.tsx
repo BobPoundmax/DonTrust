@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { AppRoot } from '@telegram-apps/telegram-ui';
 import '@telegram-apps/telegram-ui/dist/styles.css';
 import { TonConnectUIProvider } from '@tonconnect/ui-react';
+import { THEME } from '@tonconnect/ui';
 import { useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CreateDealPage } from './pages/CreateDealPage';
@@ -17,6 +18,37 @@ import { InvitesPage } from './pages/InvitesPage';
 import { Placeholder, Spinner } from '@telegram-apps/telegram-ui';
 
 const manifestUrl = `${window.location.origin}/tonconnect-manifest.json`;
+
+const tonConnectUiPreferences = {
+  theme: THEME.DARK,
+  colorsSet: {
+    [THEME.DARK]: {
+      accent: '#c9a86c',
+      connectButton: {
+        background: '#c9a86c',
+        foreground: '#1a1510',
+      },
+      background: {
+        primary: '#111113',
+        secondary: '#1a1a1e',
+        segment: '#222226',
+        tint: '#2a2a2f',
+        qr: '#ffffff',
+      },
+      text: {
+        primary: '#ece8e1',
+        secondary: '#8c8880',
+      },
+      icon: {
+        primary: '#ece8e1',
+        secondary: '#8c8880',
+        tertiary: '#c9a86c',
+        success: '#a8c686',
+        error: '#e07a6a',
+      },
+    },
+  },
+};
 
 function DeeplinkHandler() {
   const navigate = useNavigate();
@@ -77,8 +109,8 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <TonConnectUIProvider manifestUrl={manifestUrl}>
-      <AppRoot appearance="dark">
+    <TonConnectUIProvider manifestUrl={manifestUrl} uiPreferences={tonConnectUiPreferences}>
+      <AppRoot appearance="dark" className="dontrust-app-root">
         <AuthProvider>
           <BrowserRouter>
             <AppRoutes />

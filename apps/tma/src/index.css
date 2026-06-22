@@ -11,6 +11,77 @@
   --dontrust-accent: #e8b896;
   --dontrust-link: #d4b483;
   --dontrust-danger: #e07a6a;
+  --dontrust-on-primary: #1a1510;
+}
+
+/* Override Telegram + telegram-ui tokens so nothing falls back to blue */
+.dontrust-app-root {
+  --tg-theme-bg-color: var(--dontrust-bg);
+  --tg-theme-text-color: var(--dontrust-text);
+  --tg-theme-hint-color: var(--dontrust-hint);
+  --tg-theme-link-color: var(--dontrust-primary);
+  --tg-theme-button-color: var(--dontrust-primary);
+  --tg-theme-button-text-color: var(--dontrust-on-primary);
+  --tg-theme-secondary-bg-color: var(--dontrust-secondary-bg);
+  --tg-theme-header-bg-color: var(--dontrust-bg);
+  --tg-theme-accent-text-color: var(--dontrust-primary);
+  --tg-theme-section-bg-color: var(--dontrust-secondary-bg);
+  --tg-theme-section-header-text-color: var(--dontrust-hint);
+  --tg-theme-subtitle-text-color: var(--dontrust-hint);
+  --tg-theme-destructive-text-color: var(--dontrust-danger);
+
+  --tgui--bg_color: var(--dontrust-bg);
+  --tgui--text_color: var(--dontrust-text);
+  --tgui--hint_color: var(--dontrust-hint);
+  --tgui--link_color: var(--dontrust-primary);
+  --tgui--button_color: var(--dontrust-primary);
+  --tgui--button_text_color: var(--dontrust-on-primary);
+  --tgui--secondary_bg_color: var(--dontrust-secondary-bg);
+  --tgui--header_bg_color: var(--dontrust-bg);
+  --tgui--accent_text_color: var(--dontrust-primary);
+  --tgui--section_bg_color: var(--dontrust-secondary-bg);
+  --tgui--section_header_text_color: var(--dontrust-hint);
+  --tgui--subtitle_text_color: var(--dontrust-hint);
+  --tgui--destructive_text_color: var(--dontrust-danger);
+  --tgui--tertiary_bg_color: var(--dontrust-surface);
+  --tgui--quartenary_bg_color: var(--dontrust-surface-elevated);
+  --tgui--segmented_control_active_bg: var(--dontrust-surface-elevated);
+  --tgui--card_bg_color: var(--dontrust-secondary-bg);
+  --tgui--secondary_hint_color: var(--dontrust-hint);
+  --tgui--secondary_fill: var(--dontrust-primary-soft);
+  --tgui--divider: rgba(201, 168, 108, 0.12);
+  --tgui--outline: rgba(201, 168, 108, 0.1);
+  --tgui--surface_primary: rgba(26, 26, 30, 0.96);
+  --tgui--plain_background: var(--dontrust-surface);
+  --tgui--plain_foreground: var(--dontrust-text);
+  --tgui--primary_code_highlight: var(--dontrust-primary);
+  --tgui--secondary_code_highlight: var(--dontrust-accent);
+  --tgui--tertiary_code_highlight: var(--dontrust-primary);
+  --tgui--toast_accent_color: var(--dontrust-primary);
+  --tgui--green: #a8c686;
+}
+
+.dontrust-app-root input,
+.dontrust-app-root textarea,
+.dontrust-app-root select {
+  color-scheme: dark;
+}
+
+.dontrust-app-root input:focus,
+.dontrust-app-root input:focus-visible,
+.dontrust-app-root textarea:focus,
+.dontrust-app-root textarea:focus-visible,
+.dontrust-app-root select:focus,
+.dontrust-app-root select:focus-visible {
+  outline-color: var(--dontrust-primary);
+}
+
+.dontrust-app-root *:focus-visible {
+  outline-color: var(--dontrust-primary);
+}
+
+.dontrust-app-root a {
+  color: var(--dontrust-link);
 }
 
 * {
@@ -141,7 +212,7 @@ body {
 .chat-msg.me {
   align-self: flex-end;
   background: linear-gradient(135deg, #b8925a 0%, #c9a86c 55%, #e8b896 100%);
-  color: #1a1510;
+  color: var(--dontrust-on-primary);
   border-color: transparent;
 }
 
@@ -185,7 +256,7 @@ body {
 }
 
 .main-nav-tab.active {
-  color: #1a1510;
+  color: var(--dontrust-on-primary);
   background: linear-gradient(135deg, #b8925a 0%, #c9a86c 50%, #e8b896 100%);
   box-shadow: 0 2px 12px rgba(201, 168, 108, 0.28);
 }

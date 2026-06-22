@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#2aabee"/>
-  <text x="256" y="290" font-family="Arial,sans-serif" font-size="180" font-weight="700" fill="#fff" text-anchor="middle">DT</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1a1a1e"/>
+      <stop offset="1" stop-color="#111113"/>
+    </linearGradient>
+    <linearGradient id="text" x1="0" y1="0" x2="512" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b8925a"/>
+      <stop offset="0.5" stop-color="#c9a86c"/>
+      <stop offset="1" stop-color="#e8b896"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#c9a86c" stroke-opacity="0.35" stroke-width="4"/>
+  <text x="256" y="300" font-family="Arial,sans-serif" font-size="180" font-weight="700" fill="url(#text)" text-anchor="middle">DT</text>
 </svg>
