@@ -91,10 +91,12 @@ export function DealHubPage() {
 
       {deal.status === DealStatus.AWAITING_EXECUTOR && customer && (
         <Section header="Waiting">
-          <p>Waiting for @{deal.executorUsername} to accept.</p>
-          <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
-            Cancel deal
-          </Button>
+          <div className="section-body">
+            <p>Waiting for @{deal.executorUsername} to accept.</p>
+            <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
+              Cancel deal
+            </Button>
+          </div>
         </Section>
       )}
 
@@ -118,32 +120,36 @@ export function DealHubPage() {
 
       {deal.status === DealStatus.GRACE_PERIOD && customer && (
         <Section header="Grace period">
-          <p>
-            You have 7 days after the deadline to accept the result or open a dispute. After that,
-            escrow auto-releases to the executor.
-          </p>
+          <div className="section-body">
+            <p>
+              You have 7 days after the deadline to accept the result or open a dispute. After that,
+              escrow auto-releases to the executor.
+            </p>
+          </div>
         </Section>
       )}
 
       {deal.status === DealStatus.ACTIVE && (customer || executor) && (
         <Section header="Dispute">
-          <Button
-            stretched
-            mode="bezeled"
-            loading={actionLoading}
-            onClick={() =>
-              void runAction(async () => {
-                if (!token || !id) return;
-                await api.openDispute(token, id, {
-                  sliderPercent: executor ? 80 : 40,
-                  reason: 'Opened from active deal',
-                });
-                navigate(`/deals/${id}/dispute`);
-              })
-            }
-          >
-            Open dispute
-          </Button>
+          <div className="section-body">
+            <Button
+              stretched
+              mode="bezeled"
+              loading={actionLoading}
+              onClick={() =>
+                void runAction(async () => {
+                  if (!token || !id) return;
+                  await api.openDispute(token, id, {
+                    sliderPercent: executor ? 80 : 40,
+                    reason: 'Opened from active deal',
+                  });
+                  navigate(`/deals/${id}/dispute`);
+                })
+              }
+            >
+              Open dispute
+            </Button>
+          </div>
         </Section>
       )}
     </div>

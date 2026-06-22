@@ -58,23 +58,27 @@ export function DealTimeline({ deal }: DealTimelineProps) {
   if (deal.status === DealStatus.CANCELLED) {
     return (
       <Section header="Progress">
-        <p className="timeline-hint">Deal was cancelled.</p>
+        <div className="section-body">
+          <p className="timeline-hint">Deal was cancelled.</p>
+        </div>
       </Section>
     );
   }
 
   return (
     <Section header="Progress">
-      <ol className="deal-timeline">
-        {STEPS.map((step) => (
-          <li
-            key={step.key}
-            className={step.reached(deal) ? 'deal-timeline-step done' : 'deal-timeline-step'}
-          >
-            {step.label}
-          </li>
-        ))}
-      </ol>
+      <div className="section-body">
+        <ol className="deal-timeline">
+          {STEPS.map((step) => (
+            <li
+              key={step.key}
+              className={step.reached(deal) ? 'deal-timeline-step done' : 'deal-timeline-step'}
+            >
+              {step.label}
+            </li>
+          ))}
+        </ol>
+      </div>
     </Section>
   );
 }

@@ -48,11 +48,13 @@ export function DealActionCells({ deal, userId }: DealActionCellsProps) {
 
   return (
     <Section header="Actions">
-      {actions.map((action) => (
-        <Link key={action.to} to={`/deals/${deal.id}/${action.to}`}>
-          <Cell subtitle={action.subtitle}>{action.label}</Cell>
-        </Link>
-      ))}
+      <div className="list-section">
+        {actions.map((action) => (
+          <Link key={action.to} to={`/deals/${deal.id}/${action.to}`}>
+            <Cell subtitle={action.subtitle}>{action.label}</Cell>
+          </Link>
+        ))}
+      </div>
     </Section>
   );
 }
