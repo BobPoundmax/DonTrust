@@ -69,6 +69,10 @@ export interface DealDto {
   updatedAt: string;
   customer?: UserDto;
   executor?: UserDto | null;
+  /** Set when status is awaiting_executor */
+  executorRegistered?: boolean;
+  /** Deeplink for executor who has not started the bot yet */
+  inviteLink?: string | null;
 }
 
 export interface MessageDto {

@@ -12,6 +12,8 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL ?? '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
   telegramBotAdminToken: process.env.TELEGRAM_BOT_ADMIN_TOKEN ?? '',
+  telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME ?? '').replace(/^@/, ''),
+  telegramTmaAppShortName: (process.env.TELEGRAM_TMA_APP_SHORT_NAME ?? '').replace(/^\//, ''),
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   mockBlockchain: process.env.MOCK_BLOCKCHAIN !== 'false',

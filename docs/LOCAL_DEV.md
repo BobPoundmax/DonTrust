@@ -36,7 +36,8 @@ npm run dev -w @dontrust/admin
 
 1. Create a bot via [@BotFather](https://t.me/BotFather) and set **Menu Button** → Web App URL (use ngrok/cloudflared tunnel to `localhost:5173` for real initData).
 2. Set `TELEGRAM_BOT_TOKEN` in `.env` for initData HMAC validation.
-3. Without a bot token, dev mode accepts unsigned initData with a default user (`dev_customer`).
+3. Set `TELEGRAM_BOT_USERNAME` (without `@`) so the API can build invite deeplinks for executors who have not started the bot.
+4. Without a bot token, dev mode accepts unsigned initData with a default user (`dev_customer`).
 
 ## TON Connect
 

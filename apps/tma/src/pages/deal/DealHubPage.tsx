@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
 import { DealSummary } from '../../components/DealSummary';
 import { DealTimeline } from '../../components/DealTimeline';
+import { InviteDeepLink } from '../../components/InviteDeepLink';
 import { NavLinks } from '../../components/NavLinks';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
@@ -92,7 +93,23 @@ export function DealHubPage() {
       {deal.status === DealStatus.AWAITING_EXECUTOR && customer && (
         <Section header="Waiting">
           <div className="section-body">
-            <p>Waiting for @{deal.executorUsername} to accept.</p>
+            {deal.executorRegistered === false ? (
+              <>
+                <p>
+                  @{deal.executorUsername} hasn&apos;t started Don Trust yet. Share this link so
+                  they can accept the deal.
+                </p>
+                {deal.inviteLink ? (
+                  <InviteDeepLink url={deal.inviteLink} />
+                ) : (
+                  <p className="hint-text">
+                    Invite link unavailable — set TELEGRAM_BOT_USERNAME on the server.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>Waiting for @{deal.executorUsername} to accept.</p>
+            )}
             <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
               Cancel deal
             </Button>

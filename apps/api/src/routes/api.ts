@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { config, isAdminTelegramId } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
+import { enrichDealDto } from '../lib/inviteLink.js';
 import { toUserDto } from '../lib/mappers.js';
 import { authMiddleware, type AuthVariables } from '../middleware/auth.js';
 import {
@@ -35,7 +36,6 @@ import type {
   CreateDealRequest,
   OpenDisputeRequest,
 } from '@dontrust/shared';
-import { toDealDto } from '../lib/mappers.js';
 
 const app = new Hono<{ Variables: AuthVariables }>();
 
@@ -120,7 +120,7 @@ app.post('/deals', async (c) => {
 app.get('/deals/:id', async (c) => {
   const userId = c.get('userId');
   const deal = await getDealForUser(c.req.param('id'), userId);
-  return c.json(toDealDto(deal));
+  return c.json(await enrichDealDto(deal));
 });
 
 app.post('/deals/:id/deposits/customer', async (c) => {

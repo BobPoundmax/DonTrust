@@ -22,6 +22,7 @@ import {
   toMessageDto,
   toMockTxDto,
 } from '../lib/mappers.js';
+import { enrichDealDto, enrichDealDtos } from '../lib/inviteLink.js';
 
 const OPEN_STATUSES: DealStatus[] = [
   DealStatus.AWAITING_CUSTOMER_DEPOSIT,
@@ -71,7 +72,7 @@ export async function listDealsForUser(userId: string, openOnly = false) {
     include: { customer: true, executor: true },
     orderBy: { updatedAt: 'desc' },
   });
-  return deals.map(toDealDto);
+  return enrichDealDtos(deals);
 }
 
 export async function listInvites(user: User) {
@@ -154,7 +155,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
     include: { customer: true, executor: true },
   });
 
-  return toDealDto(deal);
+  return enrichDealDto(deal);
 }
 
 function requireWallet(user: User) {
@@ -202,7 +203,7 @@ export async function mockCustomerDeposit(dealId: string, userId: string) {
     });
   });
 
-  return toDealDto(updated);
+  return enrichDealDto(updated);
 }
 
 export async function acceptDeal(dealId: string, userId: string) {

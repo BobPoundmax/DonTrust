@@ -307,9 +307,7 @@ body {
   gap: 8px;
 }
 
-.wallet-address {
-  flex: 1;
-  min-width: 0;
+.copyable-link {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -325,12 +323,12 @@ body {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.wallet-address:hover {
+.copyable-link:hover {
   border-color: var(--dontrust-primary);
   background: var(--dontrust-surface-elevated);
 }
 
-.wallet-address-value {
+.copyable-link-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 14px;
   font-weight: 600;
@@ -339,10 +337,28 @@ body {
   word-break: break-all;
 }
 
-.wallet-address-action {
+.copyable-link-action {
   font-size: 11px;
   color: var(--dontrust-primary);
   letter-spacing: 0.02em;
+}
+
+.hint-text {
+  font-size: 13px;
+  color: var(--dontrust-hint);
+}
+
+.wallet-address {
+  flex: 1;
+  min-width: 0;
+}
+
+.wallet-address-value {
+  font-size: 14px;
+}
+
+.wallet-address-action {
+  font-size: 11px;
 }
 
 .wallet-disconnect {

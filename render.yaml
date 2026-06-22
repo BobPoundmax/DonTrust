@@ -27,6 +27,8 @@ services:
         sync: false
       - key: TELEGRAM_BOT_ADMIN_TOKEN
         sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
       - key: CORS_ORIGIN
         sync: false
       - key: ADMIN_TELEGRAM_IDS

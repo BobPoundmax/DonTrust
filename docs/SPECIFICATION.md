@@ -749,3 +749,4 @@ _Unresolved items for future sessions._
 | 2026-06-21 | TMA + Hono API MVP with mock blockchain and real TON Connect (ADR-0009); monorepo scaffold |
 | 2026-06-21 | TMA screen catalog and sub-route architecture (ADR-0010); brand palette resolved |
 | 2026-06-21 | Admin panel MVP: allowlist, platform config, dispute queue (ADR-0011) |
+| 2026-06-22 | Invite deeplink UI on deal hub when executor has not started the bot (ADR-0005) |

@@ -2,25 +2,11 @@ import { useEffect, useState } from 'react';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { Button } from '@telegram-apps/telegram-ui';
 import { useAuth } from '../context/AuthContext';
+import { copyToClipboard } from '../lib/clipboard';
 
 function formatAddress(address: string): string {
   if (address.length <= 14) return address;
   return `${address.slice(0, 8)}…${address.slice(-6)}`;
-}
-
-async function copyToClipboard(text: string): Promise<void> {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
 }
 
 export function WalletBar() {
@@ -63,9 +49,9 @@ export function WalletBar() {
 
       {address ? (
         <div className="wallet-bar-row">
-          <button type="button" className="wallet-address" onClick={() => void handleCopy()}>
-            <span className="wallet-address-value">{formatAddress(address)}</span>
-            <span className="wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
+          <button type="button" className="copyable-link wallet-address" onClick={() => void handleCopy()}>
+            <span className="copyable-link-value wallet-address-value">{formatAddress(address)}</span>
+            <span className="copyable-link-action wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
           </button>
           <Button size="s" mode="outline" className="wallet-disconnect" onClick={handleDisconnect}>
             Disconnect
