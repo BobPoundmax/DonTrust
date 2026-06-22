@@ -6,7 +6,11 @@ import { useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CreateDealPage } from './pages/CreateDealPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { DealDetailPage } from './pages/DealDetailPage';
+import { DealAcceptancePage } from './pages/deal/DealAcceptancePage';
+import { DealChatPage } from './pages/deal/DealChatPage';
+import { DealDeliverPage } from './pages/deal/DealDeliverPage';
+import { DealDepositPage } from './pages/deal/DealDepositPage';
+import { DealHubPage } from './pages/deal/DealHubPage';
 import { DisputePage } from './pages/DisputePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { InvitesPage } from './pages/InvitesPage';
@@ -58,7 +62,11 @@ function AppRoutes() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/deals/new" element={<CreateDealPage />} />
         <Route path="/invites" element={<InvitesPage />} />
-        <Route path="/deals/:id" element={<DealDetailPage />} />
+        <Route path="/deals/:id" element={<DealHubPage />} />
+        <Route path="/deals/:id/deposit" element={<DealDepositPage />} />
+        <Route path="/deals/:id/chat" element={<DealChatPage />} />
+        <Route path="/deals/:id/deliver" element={<DealDeliverPage />} />
+        <Route path="/deals/:id/acceptance" element={<DealAcceptancePage />} />
         <Route path="/deals/:id/dispute" element={<DisputePage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

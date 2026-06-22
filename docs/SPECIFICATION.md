@@ -247,6 +247,135 @@ flowchart TD
 
 ---
 
+## TMA screens
+
+Telegram Mini App (`apps/tma`). UI: `@telegram-apps/telegram-ui` + палитра Don Trust (ADR-0003, ADR-0010).  
+Layout: `.app-shell` max 480px; `WalletBar` на денежных потоках; `Section` + `Cell`; `Placeholder` / `Spinner` для empty/loading.
+
+### Архитектура: hub + sub-routes
+
+**Deal hub** (`/deals/:id`) — карточка сделки: summary, timeline, простые one-tap действия (Accept, Cancel).  
+**Sub-routes** — фокусные экраны с BackButton: депозит, чат, сдача результата, приёмка, спор.
+
+```mermaid
+flowchart TB
+    Hub["DealHub /deals/:id"]
+    Deposit["Deposit /deals/:id/deposit"]
+    Chat["Chat /deals/:id/chat"]
+    Deliver["Deliver /deals/:id/deliver"]
+    Acceptance["Acceptance /deals/:id/acceptance"]
+    Dispute["Dispute /deals/:id/dispute"]
+
+    Hub --> Deposit
+    Hub --> Chat
+    Hub --> Deliver
+    Hub --> Acceptance
+    Hub --> Dispute
+```
+
+**Deeplink:** `startapp=deal_{id}` → redirect на deal hub.
+
+### Маршруты
+
+| ID | Route | Название | Роль | BackButton | MainButton |
+|----|-------|----------|------|------------|------------|
+| bootstrap | — | Auth loading | все | — | — |
+| dashboard | `/` | Главная | все | скрыт | — |
+| create | `/deals/new` | Создать сделку | заказчик | да | Lock escrow |
+| invites | `/invites` | Принять сделку | исполнитель | скрыт | — |
+| deal | `/deals/:id` | Сделка (hub) | обе | да | по статусу |
+| deposit | `/deals/:id/deposit` | Депозит | обе | да | Lock escrow / deposit |
+| chat | `/deals/:id/chat` | Чат | обе | да | — |
+| deliver | `/deals/:id/deliver` | Сдать результат | исполнитель | да | Submit result |
+| acceptance | `/deals/:id/acceptance` | Приёмка | обе | да | Full payment |
+| dispute | `/deals/:id/dispute` | Спор | обе | да | post-MVP: Appeal |
+| history | `/history` | История | все | скрыт | — |
+
+### Корневые экраны
+
+- **Dashboard** — список открытых сделок (`Cell`: title, amount, counterparty, status).
+- **Create deal** — форма (title, brief, amount, currency, deadline, @username); MainButton «Lock escrow».
+- **Invites** — список приглашений для исполнителя.
+- **History** — завершённые и отменённые сделки (read-only hub).
+
+### Deal hub
+
+**Всегда:** заголовок, `WalletBar`, `DealSummary`, `DealTimeline`, секция Actions (`Cell` → sub-routes).
+
+**Inline на hub (без sub-route):**
+
+| Status | Кто | Действие |
+|--------|-----|----------|
+| `awaiting_executor` | исполнитель | Accept deal |
+| `awaiting_executor` | заказчик | Cancel deal (popup confirm) |
+| `grace_period` | заказчик | Banner: 7 дней до auto-release |
+
+**Actions → sub-routes по статусу:**
+
+| Status | Cell / route | Кто |
+|--------|--------------|-----|
+| `awaiting_customer_deposit` | Deposit | заказчик |
+| `awaiting_executor_deposit` | Deposit | исполнитель |
+| `active` … `disputed` | Chat | обе |
+| `active`, `grace_period` | Deliver | исполнитель |
+| `awaiting_acceptance`, `renegotiation` | Acceptance | заказчик / исполнитель |
+| `disputed` | Dispute | обе |
+| `active` | Open dispute → Dispute | обе |
+
+Terminal statuses (`completed`, `cancelled`) — только summary, без actions.
+
+### Sub-routes
+
+- **Deposit** — сумма, валюта, WalletBar; mock/real lock escrow или executor deposit (N%).
+- **Chat** — full-height scroll, bubbles, polling; input вне scroll.
+- **Deliver** — result note + URL; submit → `awaiting_acceptance`.
+- **Acceptance** — full payment, propose lower amount, reject → dispute (customer); agree / dispute slider (executor).
+- **Dispute** — slider %, AI arbiters, mock/real resolution.
+
+### Human-readable status labels (UI)
+
+| `DealStatus` | Label |
+|--------------|-------|
+| `awaiting_customer_deposit` | Awaiting escrow |
+| `awaiting_executor` | Waiting for executor |
+| `awaiting_executor_deposit` | Awaiting deposit |
+| `active` | In progress |
+| `awaiting_acceptance` | Awaiting acceptance |
+| `renegotiation` | Renegotiation |
+| `grace_period` | Grace period |
+| `disputed` | Disputed |
+| `completed` | Completed |
+| `cancelled` | Cancelled |
+
+### UX rules
+
+1. **MainButton** — одно главное денежное действие на экран (deposit, deliver, full payment).
+2. **BackButton** на sub-routes → deal hub; скрыт на корневых экранах.
+3. **showPopup** — подтверждение cancel, dispute, release.
+4. **WalletBar** обязателен перед lock escrow/deposit.
+5. Не дублировать sticky bottom button, если активен MainButton.
+6. Тема: `--tg-theme-*` + brand accents (см. палитру ниже).
+
+### Brand palette (resolved)
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| `--dontrust-primary` | `#2aabee` | CTAs, own chat bubbles, links |
+| `--dontrust-accent` | `#6c5ce7` | Secondary accents |
+| Semantic bg/text/hint | `var(--tg-theme-*)` | Host theme; no hardcoded light/dark |
+
+Реализация: `apps/tma/src/index.css`.
+
+### Post-MVP routes
+
+| Route | Назначение |
+|-------|------------|
+| `/deals/:id/appeal` | Апелляция после AI |
+| `/deals/:id/files` | Вложения сделки |
+| `/profile` | Кошелёк, support |
+
+---
+
 ## Deal chat
 
 Переписка и доказательная база для арбитража. **Чат в TMA**; **shadow** — private **archive forum + topic**. **Deal group не используется.**
@@ -560,6 +689,17 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Спор в grace period** → обычный dispute flow, auto-release отменяется
 - **Alternatives considered:** Бессрочное ожидание приёмки; auto-release сразу в день дедлайна; auto-release без права спора
 
+### ADR-0010 — TMA deal hub + sub-routes
+
+- **Date:** 2026-06-21
+- **Context:** Monolith `DealDetailPage` перегружен; нужен аккуратный TMA UX с native BackButton и фокусными money/chat flows.
+- **Decision:**
+  - **Deal hub** (`/deals/:id`) — summary, timeline, Cell-навигация, простые inline actions
+  - **Sub-routes:** `/deposit`, `/chat`, `/deliver`, `/acceptance`, `/dispute`
+  - Hub не дублирует формы sub-routes; guards redirect при неверном статусе/роли
+  - Brand palette: `#2aabee` primary, `#6c5ce7` accent, semantic `--tg-theme-*`
+- **Alternatives considered:** Monolith на одном экране; отдельный route на каждый deal status (wizard)
+
 ---
 
 ## Open questions
@@ -569,19 +709,18 @@ _Unresolved items for future sessions._
 1. Язык смарт-контрактов: FunC vs Tact vs другой
 2. Admin UI: отдельное web-приложение vs admin-роут в том же деплое
 3. Формат allowlist: Telegram user ID, username, или оба; где хранится (env, DB)
-4. Конкретная цветовая палитра Don Trust (primary, accent, background)
-5. Telegram Bot: команды, deep links, push-уведомления о статусах спора
-6. Критерии «слишком сложное дело» для AI
-7. MVP timeline и первый тип сделки (услуга vs товар)
-8. Юридическая модель (disclaimer, jurisdiction)
-9. On-chain логика partial release, auto-release и распределения залога
-10. Срок апелляции после решения AI (лимит по времени?)
-11. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
-12. Формат deeplink (payload в `startapp`, срок жизни ссылки)
-13. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
-14. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
-15. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
-16. Порог «forum almost full» (900 vs 950 active topics)
+4. Telegram Bot: команды, deep links, push-уведомления о статусах спора
+5. Критерии «слишком сложное дело» для AI
+6. MVP timeline и первый тип сделки (услуга vs товар)
+7. Юридическая модель (disclaimer, jurisdiction)
+8. On-chain логика partial release, auto-release и распределения залога
+9. Срок апелляции после решения AI (лимит по времени?)
+10. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
+11. Формат deeplink (payload в `startapp`, срок жизни ссылки)
+12. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
+13. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
+14. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
+15. Порог «forum almost full» (900 vs 950 active topics)
 
 ---
 
@@ -597,3 +736,4 @@ _Unresolved items for future sessions._
 | 2026-06-20 | Mandatory deadline + 7-day auto-release (ADR-0007) |
 | 2026-06-20 | TMA chat, ARCHIVE_FORUM_LIST_IDS, chat after both deposits (ADR-0008); no deal group / service user |
 | 2026-06-21 | TMA + Hono API MVP with mock blockchain and real TON Connect (ADR-0009); monorepo scaffold |
+| 2026-06-21 | TMA screen catalog and sub-route architecture (ADR-0010); brand palette resolved |

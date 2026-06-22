@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import type { DealDto, DisputeDto } from '@dontrust/shared';
 import { api } from '../api/client';
-import { NavLinks } from '../components/NavLinks';
 import { useAuth } from '../context/AuthContext';
+import { useTelegramBackButton } from '../hooks/useTelegramBackButton';
 
 export function DisputePage() {
   const { id } = useParams<{ id: string }>();
   const { token } = useAuth();
   const navigate = useNavigate();
+  const hubPath = `/deals/${id}`;
+
+  useTelegramBackButton(hubPath);
 
   const [deal, setDeal] = useState<DealDto | null>(null);
   const [dispute, setDispute] = useState<DisputeDto | null>(null);
@@ -51,18 +54,21 @@ export function DisputePage() {
     );
   }
 
-  if (!deal || !dispute) {
+  if (!deal) {
     return (
       <div className="app-shell">
-        <Placeholder header="Dispute not found" />
+        <Placeholder header="Deal not found" />
       </div>
     );
+  }
+
+  if (!dispute) {
+    return <Navigate to={hubPath} replace />;
   }
 
   return (
     <div className="app-shell">
       <h1 className="page-title">Dispute</h1>
-      <NavLinks />
 
       <Section header={deal.title}>
         <p>Slider position: {dispute.sliderPercent}%</p>
@@ -79,7 +85,7 @@ export function DisputePage() {
               </li>
             ))}
           </ul>
-          <Button stretched onClick={() => navigate(`/deals/${id}`)}>
+          <Button stretched onClick={() => navigate(hubPath)}>
             Back to deal
           </Button>
         </Section>

@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@telegram-apps/telegram-ui';
+import { statusLabel } from '../lib/statusLabels';
+
+export { statusLabel };
 
 export function NavLinks() {
   return (
@@ -26,8 +29,4 @@ export function NavLinks() {
       </Link>
     </div>
   );
-}
-
-export function statusLabel(status: string): string {
-  return status.replace(/_/g, ' ');
 }

@@ -118,6 +118,29 @@ declare global {
         ready: () => void;
         expand: () => void;
         startParam?: string;
+        BackButton?: {
+          show: () => void;
+          hide: () => void;
+          onClick: (cb: () => void) => void;
+          offClick: (cb: () => void) => void;
+        };
+        MainButton?: {
+          setText: (text: string) => void;
+          show: () => void;
+          hide: () => void;
+          showProgress: () => void;
+          hideProgress: () => void;
+          onClick: (cb: () => void) => void;
+          offClick: (cb: () => void) => void;
+        };
+        showPopup?: (
+          params: {
+            title?: string;
+            message: string;
+            buttons?: { id?: string; type?: string; text: string }[];
+          },
+          callback?: (buttonId?: string) => void,
+        ) => void;
       };
     };
   }

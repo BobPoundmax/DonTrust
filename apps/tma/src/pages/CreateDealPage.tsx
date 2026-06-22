@@ -1,3 +1,4 @@
+import { DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, Select, Textarea } from '@telegram-apps/telegram-ui';
@@ -32,7 +33,11 @@ export function CreateDealPage() {
         executorUsername: form.executorUsername.replace(/^@/, ''),
         deadline: new Date(form.deadline).toISOString(),
       });
-      navigate(`/deals/${deal.id}`);
+      navigate(
+        deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
+          ? `/deals/${deal.id}/deposit`
+          : `/deals/${deal.id}`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed');
     } finally {
