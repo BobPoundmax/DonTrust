@@ -35,18 +35,20 @@ export function DashboardPage() {
         <Placeholder header="No open deals" description="Create a deal or check invites." />
       )}
 
-      <Section header="Open deals">
-        {deals.map((deal) => (
-          <Link key={deal.id} to={`/deals/${deal.id}`}>
-            <Cell
-              className="deal-card"
-              subtitle={`${deal.amount} ${deal.currency} · @${deal.executorUsername}`}
-              description={statusLabel(deal.status)}
-            >
-              {deal.title}
-            </Cell>
-          </Link>
-        ))}
+      <Section>
+        <div className="list-section">
+          {deals.map((deal) => (
+            <Link key={deal.id} to={`/deals/${deal.id}`}>
+              <Cell
+                className="deal-card"
+                subtitle={`${deal.amount} ${deal.currency} · @${deal.executorUsername}`}
+                description={statusLabel(deal.status)}
+              >
+                {deal.title}
+              </Cell>
+            </Link>
+          ))}
+        </div>
       </Section>
     </div>
   );

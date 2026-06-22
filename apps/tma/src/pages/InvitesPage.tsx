@@ -35,17 +35,19 @@ export function InvitesPage() {
         <Placeholder header="No invites" description="Invitations appear when your @username matches." />
       )}
 
-      <Section header="Invitations">
-        {invites.map((deal) => (
-          <Link key={deal.id} to={`/deals/${deal.id}`}>
-            <Cell
-              subtitle={`${deal.amount} ${deal.currency} from @${deal.customer?.username ?? 'customer'}`}
-              description={statusLabel(deal.status)}
-            >
-              {deal.title}
-            </Cell>
-          </Link>
-        ))}
+      <Section>
+        <div className="list-section">
+          {invites.map((deal) => (
+            <Link key={deal.id} to={`/deals/${deal.id}`}>
+              <Cell
+                subtitle={`${deal.amount} ${deal.currency} from @${deal.customer?.username ?? 'customer'}`}
+                description={statusLabel(deal.status)}
+              >
+                {deal.title}
+              </Cell>
+            </Link>
+          ))}
+        </div>
       </Section>
     </div>
   );

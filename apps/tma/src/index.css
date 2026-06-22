@@ -1,11 +1,16 @@
 :root {
-  --dontrust-primary: #2aabee;
-  --dontrust-accent: #6c5ce7;
-  --dontrust-bg: var(--tg-theme-bg-color, #ffffff);
-  --dontrust-text: var(--tg-theme-text-color, #1a1a1a);
-  --dontrust-hint: var(--tg-theme-hint-color, #8e8e93);
-  --dontrust-secondary-bg: var(--tg-theme-secondary-bg-color, #f2f2f7);
-  --dontrust-link: var(--tg-theme-link-color, #2aabee);
+  --dontrust-bg: #111113;
+  --dontrust-text: #ece8e1;
+  --dontrust-hint: #8c8880;
+  --dontrust-secondary-bg: #1a1a1e;
+  --dontrust-surface: #222226;
+  --dontrust-surface-elevated: #2a2a2f;
+  --dontrust-border: #3a3a42;
+  --dontrust-primary: #c9a86c;
+  --dontrust-primary-soft: rgba(201, 168, 108, 0.16);
+  --dontrust-accent: #e8b896;
+  --dontrust-link: #d4b483;
+  --dontrust-danger: #e07a6a;
 }
 
 * {
@@ -21,6 +26,7 @@ body {
 
 #root {
   min-height: 100vh;
+  background: var(--dontrust-bg);
 }
 
 .app-shell {
@@ -33,6 +39,8 @@ body {
   font-size: 22px;
   font-weight: 700;
   margin: 0 0 16px;
+  letter-spacing: 0.01em;
+  color: var(--dontrust-text);
 }
 
 .deal-card {
@@ -43,12 +51,13 @@ body {
 .status-badge {
   display: inline-block;
   font-size: 12px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: var(--dontrust-secondary-bg);
-  color: var(--dontrust-hint);
+  background: var(--dontrust-primary-soft);
+  color: var(--dontrust-primary);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(201, 168, 108, 0.25);
 }
 
 .chat-box {
@@ -61,6 +70,7 @@ body {
   background: var(--dontrust-secondary-bg);
   border-radius: 12px;
   margin-bottom: 12px;
+  border: 1px solid var(--dontrust-border);
 }
 
 .chat-page {
@@ -101,7 +111,7 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--dontrust-hint);
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .deal-timeline-step.done {
@@ -111,6 +121,7 @@ body {
 .deal-timeline-step.done::before {
   background: var(--dontrust-primary);
   opacity: 1;
+  box-shadow: 0 0 8px rgba(201, 168, 108, 0.45);
 }
 
 .timeline-hint {
@@ -122,14 +133,16 @@ body {
 .chat-msg {
   padding: 8px 12px;
   border-radius: 12px;
-  background: var(--dontrust-bg);
+  background: var(--dontrust-surface);
   font-size: 14px;
+  border: 1px solid var(--dontrust-border);
 }
 
 .chat-msg.me {
   align-self: flex-end;
-  background: var(--dontrust-primary);
-  color: #fff;
+  background: linear-gradient(135deg, #b8925a 0%, #c9a86c 55%, #e8b896 100%);
+  color: #1a1510;
+  border-color: transparent;
 }
 
 .chat-meta {
@@ -144,31 +157,144 @@ body {
   gap: 12px;
 }
 
-.nav-row {
+.main-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--dontrust-secondary-bg);
+  border: 1px solid var(--dontrust-border);
+}
+
+.main-nav-tab {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  color: var(--dontrust-hint);
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.main-nav-tab.active {
+  color: #1a1510;
+  background: linear-gradient(135deg, #b8925a 0%, #c9a86c 50%, #e8b896 100%);
+  box-shadow: 0 2px 12px rgba(201, 168, 108, 0.28);
+}
+
+.main-nav-tab:not(.active):hover {
+  color: var(--dontrust-text);
+  background: var(--dontrust-surface);
 }
 
 .wallet-bar {
   margin-bottom: 16px;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 14px;
+  border-radius: 14px;
   background: var(--dontrust-secondary-bg);
-  font-size: 13px;
+  border: 1px solid var(--dontrust-border);
 }
 
-.wallet-bar code {
-  font-size: 11px;
+.wallet-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.wallet-bar-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dontrust-hint);
+}
+
+.wallet-bar-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--dontrust-primary);
+  background: var(--dontrust-primary-soft);
+  border: 1px solid rgba(201, 168, 108, 0.22);
+}
+
+.wallet-bar-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wallet-address {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(201, 168, 108, 0.28);
+  border-radius: 12px;
+  background: var(--dontrust-surface);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.wallet-address:hover {
+  border-color: var(--dontrust-primary);
+  background: var(--dontrust-surface-elevated);
+}
+
+.wallet-address-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--dontrust-text);
   word-break: break-all;
 }
 
+.wallet-address-action {
+  font-size: 11px;
+  color: var(--dontrust-primary);
+  letter-spacing: 0.02em;
+}
+
+.wallet-disconnect {
+  flex-shrink: 0;
+  align-self: stretch;
+}
+
+.wallet-connect-btn {
+  --tgui--button_bg_color: var(--dontrust-surface-elevated);
+  --tgui--button_foreground_color: var(--dontrust-primary);
+}
+
 .error-text {
-  color: #e74c3c;
+  color: var(--dontrust-danger);
   font-size: 13px;
 }
 
 .section-gap {
   margin-top: 16px;
+}
+
+.list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }

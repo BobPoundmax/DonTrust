@@ -1,32 +1,28 @@
-import { Link } from 'react-router-dom';
-import { Button } from '@telegram-apps/telegram-ui';
+import { NavLink } from 'react-router-dom';
 import { statusLabel } from '../lib/statusLabels';
 
 export { statusLabel };
 
+const tabs = [
+  { to: '/', label: 'Dashboard', end: true },
+  { to: '/deals/new', label: 'Create', end: false },
+  { to: '/invites', label: 'Invites', end: false },
+  { to: '/history', label: 'History', end: false },
+] as const;
+
 export function NavLinks() {
   return (
-    <div className="nav-row">
-      <Link to="/">
-        <Button size="s" mode="bezeled">
-          Dashboard
-        </Button>
-      </Link>
-      <Link to="/deals/new">
-        <Button size="s" mode="bezeled">
-          Create
-        </Button>
-      </Link>
-      <Link to="/invites">
-        <Button size="s" mode="bezeled">
-          Invites
-        </Button>
-      </Link>
-      <Link to="/history">
-        <Button size="s" mode="bezeled">
-          History
-        </Button>
-      </Link>
-    </div>
+    <nav className="main-nav" aria-label="Main navigation">
+      {tabs.map(({ to, label, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          className={({ isActive }) => `main-nav-tab${isActive ? ' active' : ''}`}
+        >
+          {label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }

@@ -24,14 +24,16 @@ export function HistoryPage() {
       {!loading && deals.length === 0 && (
         <Placeholder header="Empty" description="Completed and cancelled deals appear here." />
       )}
-      <Section header="Past deals">
-        {deals.map((deal) => (
-          <Link key={deal.id} to={`/deals/${deal.id}`}>
-            <Cell subtitle={`${deal.amount} ${deal.currency}`} description={statusLabel(deal.status)}>
-              {deal.title}
-            </Cell>
-          </Link>
-        ))}
+      <Section>
+        <div className="list-section">
+          {deals.map((deal) => (
+            <Link key={deal.id} to={`/deals/${deal.id}`}>
+              <Cell subtitle={`${deal.amount} ${deal.currency}`} description={statusLabel(deal.status)}>
+                {deal.title}
+              </Cell>
+            </Link>
+          ))}
+        </div>
       </Section>
     </div>
   );

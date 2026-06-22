@@ -78,7 +78,7 @@ function AppRoutes() {
 export function App() {
   return (
     <TonConnectUIProvider manifestUrl={manifestUrl}>
-      <AppRoot>
+      <AppRoot appearance="dark">
         <AuthProvider>
           <BrowserRouter>
             <AppRoutes />

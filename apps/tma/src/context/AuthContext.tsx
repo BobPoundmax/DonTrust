@@ -141,6 +141,9 @@ declare global {
           },
           callback?: (buttonId?: string) => void,
         ) => void;
+        HapticFeedback?: {
+          impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
+        };
       };
     };
   }
