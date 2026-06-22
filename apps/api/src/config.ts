@@ -17,4 +17,15 @@ export const config = {
   mockBlockchain: process.env.MOCK_BLOCKCHAIN !== 'false',
   depositPercentDefault: Number(process.env.DEPOSIT_PERCENT_DEFAULT ?? 1),
   gracePeriodDays: Number(process.env.GRACE_PERIOD_DAYS ?? 7),
+  adminTelegramIds: (process.env.ADMIN_TELEGRAM_IDS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 };
+
+export function isAdminTelegramId(telegramId: string): boolean {
+  if (config.adminTelegramIds.length === 0 && config.nodeEnv === 'development') {
+    return true;
+  }
+  return config.adminTelegramIds.includes(telegramId);
+}

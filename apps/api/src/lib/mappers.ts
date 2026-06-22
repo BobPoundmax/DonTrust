@@ -82,7 +82,12 @@ export function toDisputeDto(dispute: Dispute): DisputeDto {
     initiatorId: dispute.initiatorId,
     sliderPercent: dispute.sliderPercent,
     reason: dispute.reason,
+    status: dispute.status as DisputeDto['status'],
+    appealReason: dispute.appealReason,
     mockAiResult: dispute.mockAiResult as MockAiResult | null,
+    adminRefundPercent: dispute.adminRefundPercent,
+    adminResolvedAt: dispute.adminResolvedAt?.toISOString() ?? null,
+    adminResolvedById: dispute.adminResolvedById,
     resolvedAt: dispute.resolvedAt?.toISOString() ?? null,
     createdAt: dispute.createdAt.toISOString(),
   };

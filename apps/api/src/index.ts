@@ -4,7 +4,9 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { config } from './config.js';
 import { startGraceCron } from './cron/grace.js';
+import { adminRoutes } from './routes/admin.js';
 import { apiRoutes } from './routes/api.js';
+import { ensurePlatformConfig } from './services/platform.js';
 
 const app = new Hono();
 
@@ -18,6 +20,7 @@ app.use(
 );
 
 app.route('/', apiRoutes);
+app.route('/', adminRoutes);
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) {
@@ -25,6 +28,10 @@ app.onError((err, c) => {
   }
   console.error(err);
   return c.json({ error: 'Internal server error' }, 500);
+});
+
+void ensurePlatformConfig().catch((err) => {
+  console.error('[startup] platform config init failed', err);
 });
 
 console.log(`Don Trust API listening on :${config.port} (mock=${config.mockBlockchain})`);

@@ -1,6 +1,6 @@
 import {
   DealStatus,
-  DEFAULT_DEPOSIT_PERCENT,
+  DisputeStatus,
   type AcceptanceRequest,
   type CreateDealRequest,
   type MockAiResult,
@@ -11,6 +11,8 @@ import { HTTPException } from 'hono/http-exception';
 import { Decimal } from '@prisma/client/runtime/library';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
+import { executeDisputeRelease } from './admin.js';
+import { getPlatformDepositPercent } from './platform.js';
 import {
   depositAmount,
   mockTxHash,
@@ -135,6 +137,8 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
     throw new HTTPException(400, { message: 'Deadline must be in the future' });
   }
 
+  const depositPercent = await getPlatformDepositPercent();
+
   const deal = await prisma.deal.create({
     data: {
       status: DealStatus.AWAITING_CUSTOMER_DEPOSIT,
@@ -143,7 +147,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
       amount,
       currency: body.currency,
       deadline,
-      depositPercent: config.depositPercentDefault || DEFAULT_DEPOSIT_PERCENT,
+      depositPercent,
       executorUsername: normalizeUsername(body.executorUsername),
       customerId: userId,
     },
@@ -486,12 +490,18 @@ export async function openDispute(
         initiatorId: userId,
         sliderPercent: body.sliderPercent,
         reason: body.reason?.trim() || null,
+        status: DisputeStatus.AI_PENDING,
       },
       update: {
         initiatorId: userId,
         sliderPercent: body.sliderPercent,
         reason: body.reason?.trim() || null,
+        status: DisputeStatus.AI_PENDING,
+        appealReason: null,
         mockAiResult: Prisma.JsonNull,
+        adminRefundPercent: null,
+        adminResolvedAt: null,
+        adminResolvedById: null,
         resolvedAt: null,
       },
     });
@@ -513,6 +523,9 @@ export async function mockResolveDispute(dealId: string, userId: string) {
 
   const dispute = await prisma.dispute.findUnique({ where: { dealId } });
   if (!dispute) throw new HTTPException(404, { message: 'Dispute not found' });
+  if (dispute.status !== DisputeStatus.AI_PENDING) {
+    throw new HTTPException(400, { message: 'Dispute is not awaiting AI resolution' });
+  }
 
   const refundPercent = dispute.sliderPercent;
   const mockResult: MockAiResult = {
@@ -528,34 +541,82 @@ export async function mockResolveDispute(dealId: string, userId: string) {
 
   await new Promise((r) => setTimeout(r, 2000));
 
-  const releaseToExecutor = deal.amount.mul(100 - refundPercent).div(100);
-  const wallet = deal.executor?.walletAddress ?? 'unknown';
+  const updatedDispute = await prisma.dispute.update({
+    where: { dealId: deal.id },
+    data: { mockAiResult: mockResult as unknown as Prisma.InputJsonValue },
+  });
+
+  return {
+    deal: toDealDto(deal),
+    dispute: toDisputeDto(updatedDispute),
+  };
+}
+
+export async function acceptAiDisputeResolution(dealId: string, userId: string) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.status !== DealStatus.DISPUTED) {
+    throw new HTTPException(400, { message: 'Deal is not disputed' });
+  }
+
+  const dispute = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!dispute) throw new HTTPException(404, { message: 'Dispute not found' });
+  if (dispute.status !== DisputeStatus.AI_PENDING || !dispute.mockAiResult) {
+    throw new HTTPException(400, { message: 'No AI decision to accept' });
+  }
+
+  const mockResult = dispute.mockAiResult as unknown as MockAiResult;
+  const refundPercent = mockResult.refundPercent;
 
   const updated = await prisma.$transaction(async (tx) => {
     await tx.dispute.update({
       where: { dealId: deal.id },
       data: {
-        mockAiResult: mockResult as unknown as Prisma.InputJsonValue,
+        status: DisputeStatus.RESOLVED,
         resolvedAt: new Date(),
       },
     });
-    await tx.mockTransaction.create({
+    return executeDisputeRelease(deal, refundPercent, tx);
+  });
+
+  const finalDispute = await prisma.dispute.findUniqueOrThrow({ where: { dealId } });
+  return { deal: toDealDto(updated), dispute: toDisputeDto(finalDispute) };
+}
+
+export async function appealDispute(
+  dealId: string,
+  userId: string,
+  reason?: string,
+) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.status !== DealStatus.DISPUTED) {
+    throw new HTTPException(400, { message: 'Deal is not disputed' });
+  }
+
+  const dispute = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!dispute) throw new HTTPException(404, { message: 'Dispute not found' });
+
+  const allowedStatuses: string[] = [DisputeStatus.AI_PENDING];
+  if (!allowedStatuses.includes(dispute.status)) {
+    throw new HTTPException(400, { message: 'Cannot appeal in current dispute status' });
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.dispute.update({
+      where: { dealId: deal.id },
       data: {
-        dealId: deal.id,
-        type: 'release_partial',
-        mockTxHash: mockTxHash(),
-        walletAddress: wallet,
-        amount: releaseToExecutor,
+        status: DisputeStatus.ADMIN_PENDING,
+        appealReason: reason?.trim() || 'Appeal to admin',
       },
     });
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.COMPLETED, agreedAmount: releaseToExecutor },
+      data: { status: DealStatus.DISPUTED },
       include: { customer: true, executor: true },
     });
   });
 
-  return { deal: toDealDto(updated), dispute: toDisputeDto({ ...dispute, mockAiResult: mockResult as unknown as Prisma.JsonValue, resolvedAt: new Date() }) };
+  const finalDispute = await prisma.dispute.findUniqueOrThrow({ where: { dealId } });
+  return { deal: toDealDto(updated), dispute: toDisputeDto(finalDispute) };
 }
 
 export async function getDispute(dealId: string, userId: string) {

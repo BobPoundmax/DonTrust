@@ -24,11 +24,24 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
    - `JWT_SECRET` — **Generate** or paste a long random string
    - `TELEGRAM_BOT_TOKEN` — from @BotFather (client TMA bot)
    - `TELEGRAM_BOT_ADMIN_TOKEN` — from @BotFather (separate admin bot / admin Mini App)
-   - `CORS_ORIGIN` — already set to TMA + Admin URLs; adjust if slugs differ
+   - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
+   - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)
 4. **Health check** (optional): set path `/health` on API service settings.
 5. **Static sites** — confirm env at build time:
    - `VITE_API_URL` = `https://dontrust-api.onrender.com` on both `dontrust-tma` and `dontrust-admin`
 6. **TON Connect manifest** — after TMA URL is live, update `apps/tma/public/tonconnect-manifest.json` `url` field to `https://dontrust-tma.onrender.com` and redeploy TMA.
+7. **Admin bot (BotFather)** — create a second bot; set **Menu Button** → Web App URL `https://dontrust-admin.onrender.com`
+8. **Run migration** — API deploy runs `db:deploy`; after admin-panel migration, verify `platform_config` table exists.
+
+---
+
+## Admin smoke test
+
+1. Open admin bot in Telegram → Menu Button → admin Mini App loads
+2. **Settings** — change deposit % → create a new deal in TMA → verify deposit % on deal
+3. Open a dispute in TMA → **Escalate to admin** or **Appeal to admin**
+4. Admin **Dispute queue** shows the deal → open → set refund % → **Finalize decision**
+5. Deal status in TMA becomes `completed`
 
 ---
 

@@ -23,9 +23,13 @@ npm run dev -w @dontrust/api
 
 # Terminal 2 — TMA
 npm run dev -w @dontrust/tma
+
+# Terminal 3 — Admin (optional)
+npm run dev -w @dontrust/admin
 ```
 
 - TMA: http://localhost:5173
+- Admin: http://localhost:5174/?devAdmin=1
 - API: http://localhost:3001/health
 
 ## Telegram Mini App testing
@@ -39,6 +43,15 @@ npm run dev -w @dontrust/tma
 - Manifest: `apps/tma/public/tonconnect-manifest.json`
 - Use a wallet with **testnet** enabled for connection testing.
 - Deposits are **mock** (`MOCK_BLOCKCHAIN=true`): wallet must be connected, but no on-chain transaction is sent.
+
+## Admin panel (local)
+
+1. Set in `.env`:
+   - `ADMIN_TELEGRAM_IDS=` empty (allows any user in development) or your Telegram numeric ID
+   - `TELEGRAM_BOT_ADMIN_TOKEN=` optional in dev (unsigned initData accepted like client bot)
+   - `CORS_ORIGIN=http://localhost:5173,http://localhost:5174`
+2. Open http://localhost:5174/?devAdmin=1 — uses dev admin user (`telegramId: 1`).
+3. Admin auth: `POST /auth/telegram-admin` → JWT → `/admin/*` routes.
 
 ## Two-user flow (customer + executor)
 

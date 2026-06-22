@@ -29,6 +29,7 @@ npm run dev
 DonTrust/
 ├── apps/
 │   ├── api/          # Hono REST API + Prisma
+│   ├── admin/        # Admin web app (allowlist-gated)
 │   └── tma/          # Vite React Telegram Mini App
 ├── packages/
 │   └── shared/       # Shared types and constants

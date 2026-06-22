@@ -532,7 +532,7 @@ _High-level components, data flow, technology stack._
 |-------|--------|-------|
 | Client UI | Telegram Mini App | `@telegram-apps/sdk` + `@telegram-apps/telegram-ui` (или экв.) |
 | Client theme | Don Trust palette | Кастомные CSS-переменные поверх нативных компонентов |
-| Admin UI | _TBD_ | Отдельное web-приложение или admin-роут; allowlist-gated |
+| Admin UI | `apps/admin` static site | Allowlist-gated; Telegram admin bot Mini App |
 | Admin auth | Allowlist | Доступ только пользователям из списка админов |
 | Platform | Telegram Bot + Mini App | Bot only; no MTProto service user |
 | Deal chat | TMA in-app chat | Открывается после обоих залогов |
@@ -700,6 +700,19 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - Brand palette: `#2aabee` primary, `#6c5ce7` accent, semantic `--tg-theme-*`
 - **Alternatives considered:** Monolith на одном экране; отдельный route на каждый deal status (wizard)
 
+### ADR-0011 — Admin panel MVP
+
+- **Date:** 2026-06-21
+- **Context:** Admin UI was a placeholder; нужны allowlist, настройка % залога и очередь споров с финальным решением.
+- **Decision:**
+  - **Admin UI:** отдельное static-приложение [`apps/admin`](../apps/admin), деплой `dontrust-admin` на Render
+  - **Allowlist:** `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs в env API
+  - **Auth:** admin Mini App → `initData` подписан **admin-ботом** (`TELEGRAM_BOT_ADMIN_TOKEN`) → JWT; `/admin/*` проверяет allowlist
+  - **Platform config:** таблица `platform_config` (singleton) для `depositPercent`; новые сделки берут значение оттуда
+  - **Dispute escalation:** статусы `ai_pending` → `admin_pending` (appeal/escalate) → `resolved` (admin или accept AI)
+  - **Admin API:** settings, dispute queue, dispute detail, finalize decision (mock release)
+- **Alternatives considered:** Admin routes в TMA; allowlist в DB; username-based allowlist
+
 ---
 
 ## Open questions
@@ -707,20 +720,18 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
 _Unresolved items for future sessions._
 
 1. Язык смарт-контрактов: FunC vs Tact vs другой
-2. Admin UI: отдельное web-приложение vs admin-роут в том же деплое
-3. Формат allowlist: Telegram user ID, username, или оба; где хранится (env, DB)
-4. Telegram Bot: команды, deep links, push-уведомления о статусах спора
-5. Критерии «слишком сложное дело» для AI
-6. MVP timeline и первый тип сделки (услуга vs товар)
-7. Юридическая модель (disclaimer, jurisdiction)
-8. On-chain логика partial release, auto-release и распределения залога
-9. Срок апелляции после решения AI (лимит по времени?)
-10. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
-11. Формат deeplink (payload в `startapp`, срок жизни ссылки)
-12. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
-13. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
-14. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
-15. Порог «forum almost full» (900 vs 950 active topics)
+2. Telegram Bot: команды, deep links, push-уведомления о статусах спора
+3. Критерии «слишком сложное дело» для AI
+4. MVP timeline и первый тип сделки (услуга vs товар)
+5. Юридическая модель (disclaimer, jurisdiction)
+6. On-chain логика partial release, auto-release и распределения залога
+7. Срок апелляции после решения AI (лимит по времени?)
+8. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
+9. Формат deeplink (payload в `startapp`, срок жизни ссылки)
+10. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
+11. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
+12. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
+13. Порог «forum almost full» (900 vs 950 active topics)
 
 ---
 
@@ -737,3 +748,4 @@ _Unresolved items for future sessions._
 | 2026-06-20 | TMA chat, ARCHIVE_FORUM_LIST_IDS, chat after both deposits (ADR-0008); no deal group / service user |
 | 2026-06-21 | TMA + Hono API MVP with mock blockchain and real TON Connect (ADR-0009); monorepo scaffold |
 | 2026-06-21 | TMA screen catalog and sub-route architecture (ADR-0010); brand palette resolved |
+| 2026-06-21 | Admin panel MVP: allowlist, platform config, dispute queue (ADR-0011) |

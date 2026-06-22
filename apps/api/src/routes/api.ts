@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { config } from '../config.js';
+import { config, isAdminTelegramId } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
 import { toUserDto } from '../lib/mappers.js';
 import { authMiddleware, type AuthVariables } from '../middleware/auth.js';
 import {
+  acceptAiDisputeResolution,
   acceptDeal,
+  appealDispute,
   cancelDeal,
   createDeal,
   executorAgreeRenegotiation,
@@ -29,6 +31,7 @@ import {
 } from '../services/deals.js';
 import type {
   AcceptanceRequest,
+  AppealDisputeRequest,
   CreateDealRequest,
   OpenDisputeRequest,
 } from '@dontrust/shared';
@@ -64,8 +67,13 @@ app.post('/auth/telegram-admin', async (c) => {
   }
 
   const tgUser = validateInitData(body.initData, 'admin');
+  const telegramId = String(tgUser.id);
+  if (!isAdminTelegramId(telegramId)) {
+    throw new HTTPException(403, { message: 'Admin access denied' });
+  }
+
   const user = await upsertUserFromTelegram({
-    telegramId: String(tgUser.id),
+    telegramId,
     username: tgUser.username,
     firstName: tgUser.first_name,
   });
@@ -176,6 +184,17 @@ app.get('/deals/:id/dispute', async (c) => {
 
 app.post('/deals/:id/dispute/mock-resolve', async (c) => {
   const result = await mockResolveDispute(c.req.param('id'), c.get('userId'));
+  return c.json(result);
+});
+
+app.post('/deals/:id/dispute/accept-ai', async (c) => {
+  const result = await acceptAiDisputeResolution(c.req.param('id'), c.get('userId'));
+  return c.json(result);
+});
+
+app.post('/deals/:id/dispute/appeal', async (c) => {
+  const body = await c.req.json<AppealDisputeRequest>();
+  const result = await appealDispute(c.req.param('id'), c.get('userId'), body.reason);
   return c.json(result);
 });
 

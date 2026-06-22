@@ -29,6 +29,8 @@ services:
         sync: false
       - key: CORS_ORIGIN
         sync: false
+      - key: ADMIN_TELEGRAM_IDS
+        sync: false
 
   - type: web
     name: dontrust-tma

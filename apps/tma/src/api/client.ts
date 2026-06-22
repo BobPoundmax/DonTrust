@@ -143,6 +143,22 @@ export const api = {
       { method: 'POST', token },
     ),
 
+  acceptAiDispute: (token: string, id: string) =>
+    request<{ deal: import('@dontrust/shared').DealDto; dispute: import('@dontrust/shared').DisputeDto }>(
+      `/deals/${id}/dispute/accept-ai`,
+      { method: 'POST', token },
+    ),
+
+  appealDispute: (token: string, id: string, reason?: string) =>
+    request<{ deal: import('@dontrust/shared').DealDto; dispute: import('@dontrust/shared').DisputeDto }>(
+      `/deals/${id}/dispute/appeal`,
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
   listInvites: (token: string) =>
     request<import('@dontrust/shared').DealDto[]>('/invites', { token }),
 

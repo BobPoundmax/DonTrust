@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
-import type { DealDto, DisputeDto } from '@dontrust/shared';
+import { DisputeStatus, type DealDto, type DisputeDto } from '@dontrust/shared';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useTelegramBackButton } from '../hooks/useTelegramBackButton';
@@ -19,6 +19,8 @@ export function DisputePage() {
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [appealing, setAppealing] = useState(false);
 
   useEffect(() => {
     if (!token || !id) return;
@@ -43,6 +45,36 @@ export function DisputePage() {
       setError(e instanceof Error ? e.message : 'Failed');
     } finally {
       setResolving(false);
+    }
+  };
+
+  const acceptAi = async () => {
+    if (!token || !id) return;
+    setResolving(true);
+    setError(null);
+    try {
+      const result = await api.acceptAiDispute(token, id);
+      setDeal(result.deal);
+      setDispute(result.dispute);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const appeal = async () => {
+    if (!token || !id) return;
+    setAppealing(true);
+    setError(null);
+    try {
+      const result = await api.appealDispute(token, id);
+      setDeal(result.deal);
+      setDispute(result.dispute);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setAppealing(false);
     }
   };
 
@@ -75,7 +107,25 @@ export function DisputePage() {
         {dispute.reason && <p>Reason: {dispute.reason}</p>}
       </Section>
 
-      {dispute.mockAiResult ? (
+      {dispute.status === DisputeStatus.ADMIN_PENDING && (
+        <Section header="Admin review">
+          <p>Your appeal has been sent to the admin panel.</p>
+          <Button stretched onClick={() => navigate(hubPath)}>
+            Back to deal
+          </Button>
+        </Section>
+      )}
+
+      {dispute.status === DisputeStatus.RESOLVED && dispute.mockAiResult && (
+        <Section header="Resolved">
+          <p>{dispute.mockAiResult.summary}</p>
+          <Button stretched onClick={() => navigate(hubPath)}>
+            Back to deal
+          </Button>
+        </Section>
+      )}
+
+      {dispute.status === DisputeStatus.AI_PENDING && dispute.mockAiResult && (
         <Section header="AI decision (mock)">
           <p>{dispute.mockAiResult.summary}</p>
           <ul>
@@ -85,16 +135,25 @@ export function DisputePage() {
               </li>
             ))}
           </ul>
-          <Button stretched onClick={() => navigate(hubPath)}>
-            Back to deal
+          {error && <p className="error-text">{error}</p>}
+          <Button stretched loading={resolving} onClick={() => void acceptAi()}>
+            Accept AI decision
+          </Button>
+          <Button stretched mode="bezeled" loading={appealing} onClick={() => void appeal()}>
+            Appeal to admin
           </Button>
         </Section>
-      ) : (
+      )}
+
+      {dispute.status === DisputeStatus.AI_PENDING && !dispute.mockAiResult && (
         <Section header="AI arbiters">
           <p>Gastón, Germán, Clemón will review (mock — 2s delay).</p>
           {error && <p className="error-text">{error}</p>}
           <Button stretched loading={resolving} onClick={() => void mockResolve()}>
             Run mock AI resolution
+          </Button>
+          <Button stretched mode="bezeled" loading={appealing} onClick={() => void appeal()}>
+            Escalate to admin
           </Button>
         </Section>
       )}

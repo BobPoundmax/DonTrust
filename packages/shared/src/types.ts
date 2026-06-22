@@ -34,6 +34,14 @@ export type MockTxType = (typeof MockTxType)[keyof typeof MockTxType];
 
 export const DEFAULT_DEPOSIT_PERCENT = 1;
 
+export const DisputeStatus = {
+  AI_PENDING: 'ai_pending',
+  ADMIN_PENDING: 'admin_pending',
+  RESOLVED: 'resolved',
+} as const;
+
+export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];
+
 export interface UserDto {
   id: string;
   telegramId: string;
@@ -78,9 +86,46 @@ export interface DisputeDto {
   initiatorId: string;
   sliderPercent: number;
   reason: string | null;
+  status: DisputeStatus;
+  appealReason: string | null;
   mockAiResult: MockAiResult | null;
+  adminRefundPercent: number | null;
+  adminResolvedAt: string | null;
+  adminResolvedById: string | null;
   resolvedAt: string | null;
   createdAt: string;
+}
+
+export interface PlatformSettingsDto {
+  depositPercent: number;
+}
+
+export interface AdminDisputeListItem {
+  dealId: string;
+  dealTitle: string;
+  dealAmount: string;
+  dealCurrency: string;
+  sliderPercent: number;
+  appealReason: string | null;
+  status: DisputeStatus;
+  createdAt: string;
+  customerUsername: string | null;
+  executorUsername: string | null;
+}
+
+export interface AdminDisputeDetailDto {
+  deal: DealDto;
+  dispute: DisputeDto;
+  messages: MessageDto[];
+  transactions: MockTransactionDto[];
+}
+
+export interface AdminResolveDisputeRequest {
+  refundPercent: number;
+}
+
+export interface AppealDisputeRequest {
+  reason?: string;
 }
 
 export interface MockAiResult {
