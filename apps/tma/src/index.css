@@ -371,6 +371,57 @@ body {
   --tgui--button_foreground_color: var(--dontrust-primary);
 }
 
+.wallet-balances {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wallet-balance-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--dontrust-surface);
+  border: 1px solid var(--dontrust-border);
+}
+
+.wallet-balance-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dontrust-text);
+}
+
+.wallet-balance-unavailable {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dontrust-hint);
+}
+
+.wallet-balance-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dontrust-hint);
+}
+
+.wallet-balance-refresh {
+  flex-shrink: 0;
+  align-self: stretch;
+}
+
+.wallet-balance-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
 .error-text {
   color: var(--dontrust-danger);
   font-size: 13px;

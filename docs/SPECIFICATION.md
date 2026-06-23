@@ -750,3 +750,4 @@ _Unresolved items for future sessions._
 | 2026-06-21 | TMA screen catalog and sub-route architecture (ADR-0010); brand palette resolved |
 | 2026-06-21 | Admin panel MVP: allowlist, platform config, dispute queue (ADR-0011) |
 | 2026-06-22 | Invite deeplink UI on deal hub when executor has not started the bot (ADR-0005) |
+| 2026-06-23 | WalletBar: TON and USDT balances via TonAPI (testnet), refresh on connect and manual button |

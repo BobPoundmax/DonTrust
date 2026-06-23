@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
-import { Button } from '@telegram-apps/telegram-ui';
+import { Button, Spinner } from '@telegram-apps/telegram-ui';
 import { useAuth } from '../context/AuthContext';
+import { useWalletBalances } from '../hooks/useWalletBalances';
+import { tonNetwork } from '../lib/tonConfig';
 import { copyToClipboard } from '../lib/clipboard';
 
 function formatAddress(address: string): string {
   if (address.length <= 14) return address;
   return `${address.slice(0, 8)}…${address.slice(-6)}`;
+}
+
+function BalanceValue({ loading, error, value }: { loading: boolean; error: string | null; value: string }) {
+  if (loading) return <Spinner size="s" />;
+  if (error) return <span className="wallet-balance-unavailable">—</span>;
+  return <span className="wallet-balance-value">{value}</span>;
 }
 
 export function WalletBar() {
@@ -16,6 +24,7 @@ export function WalletBar() {
   const [copied, setCopied] = useState(false);
 
   const address = wallet?.account.address ?? user?.walletAddress ?? null;
+  const { ton, usdt, loading, error, refresh } = useWalletBalances(address);
 
   useEffect(() => {
     const walletAddress = wallet?.account.address ?? null;
@@ -44,19 +53,43 @@ export function WalletBar() {
     <div className="wallet-bar">
       <div className="wallet-bar-top">
         <span className="wallet-bar-title">Wallet</span>
-        <span className="wallet-bar-badge">testnet</span>
+        <span className="wallet-bar-badge">{tonNetwork}</span>
       </div>
 
       {address ? (
-        <div className="wallet-bar-row">
-          <button type="button" className="copyable-link wallet-address" onClick={() => void handleCopy()}>
-            <span className="copyable-link-value wallet-address-value">{formatAddress(address)}</span>
-            <span className="copyable-link-action wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
-          </button>
-          <Button size="s" mode="outline" className="wallet-disconnect" onClick={handleDisconnect}>
-            Disconnect
-          </Button>
-        </div>
+        <>
+          <div className="wallet-bar-row">
+            <button type="button" className="copyable-link wallet-address" onClick={() => void handleCopy()}>
+              <span className="copyable-link-value wallet-address-value">{formatAddress(address)}</span>
+              <span className="copyable-link-action wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
+            </button>
+            <Button size="s" mode="outline" className="wallet-disconnect" onClick={handleDisconnect}>
+              Disconnect
+            </Button>
+          </div>
+
+          <div className="wallet-balances">
+            <div className="wallet-balance-item">
+              <BalanceValue loading={loading} error={error} value={ton} />
+              <span className="wallet-balance-label">TON</span>
+            </div>
+            <div className="wallet-balance-item">
+              <BalanceValue loading={loading} error={error} value={usdt} />
+              <span className="wallet-balance-label">USDT</span>
+            </div>
+            <Button
+              size="s"
+              mode="plain"
+              className="wallet-balance-refresh"
+              disabled={loading}
+              onClick={() => void refresh()}
+            >
+              Refresh
+            </Button>
+          </div>
+
+          {error && <p className="wallet-balance-hint hint-text">Balance unavailable</p>}
+        </>
       ) : (
         <Button stretched mode="bezeled" className="wallet-connect-btn" onClick={() => tonConnectUI.openModal()}>
           Connect wallet
