@@ -768,3 +768,4 @@ _Unresolved items for future sessions._
 | 2026-06-22 | Invite deeplink UI on deal hub when executor has not started the bot (ADR-0005) |
 | 2026-06-23 | WalletBar: TON and USDT balances via TonAPI (testnet), refresh on connect and manual button |
 | 2026-06-23 | Client bot webhook, welcome + Menu Button, archive topic mirror, chat/invite DM (ADR-0012) |
+| 2026-06-23 | Single customer invite link (bot start=inv_{id}); bot routes to Invites; copy-on-click UI |

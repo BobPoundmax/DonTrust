@@ -59,7 +59,9 @@ function DeeplinkHandler() {
     tg?.expand();
 
     const startParam = tg?.startParam ?? new URLSearchParams(window.location.search).get('tgWebAppStartParam');
-    if (startParam?.startsWith('deal_')) {
+    if (startParam === 'invites') {
+      navigate('/invites', { replace: true });
+    } else if (startParam?.startsWith('deal_')) {
       const dealId = startParam.replace('deal_', '');
       navigate(`/deals/${dealId}`, { replace: true });
     }

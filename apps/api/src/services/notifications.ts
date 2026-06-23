@@ -1,7 +1,7 @@
 import type { Deal, User } from '@prisma/client';
 import {
   botAvailable,
-  buildDealStartAppLink,
+  buildDealStartAppLinkForConfig,
   buildOpenAppInlineKeyboard,
   sendDm,
 } from '../lib/telegramBot.js';
@@ -9,9 +9,7 @@ import { prisma } from '../db.js';
 import { normalizeUsername } from '../lib/mappers.js';
 
 function chatDeepLink(dealId: string): string | null {
-  const base = buildDealStartAppLink(dealId);
-  if (!base) return null;
-  return base;
+  return buildDealStartAppLinkForConfig(dealId);
 }
 
 export async function notifyNewChatMessage(
@@ -33,7 +31,7 @@ export async function notifyNewChatMessage(
   }
 
   const keyboard = link
-    ? buildOpenAppInlineKeyboard(deal.id)
+    ? buildOpenAppInlineKeyboard(deal.id, 'deal')
     : undefined;
 
   try {
@@ -58,7 +56,7 @@ export async function notifyDealInvite(
   if (!user?.telegramId) return;
 
   const text = `📩 Вас пригласили к сделке «${dealTitle}».\n\nОткройте Don Trust, чтобы принять приглашение.`;
-  const keyboard = buildOpenAppInlineKeyboard(dealId);
+  const keyboard = buildOpenAppInlineKeyboard(dealId, 'invite');
 
   try {
     await sendDm(user.telegramId, text, keyboard);

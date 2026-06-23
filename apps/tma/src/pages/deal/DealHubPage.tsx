@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
 import { DealSummary } from '../../components/DealSummary';
 import { DealTimeline } from '../../components/DealTimeline';
-import { InviteDeepLink } from '../../components/InviteDeepLink';
+import { DealInvitePanel } from '../../components/DealInvitePanel';
 import { NavLinks } from '../../components/NavLinks';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
@@ -91,32 +91,10 @@ export function DealHubPage() {
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
 
       {deal.status === DealStatus.AWAITING_EXECUTOR && customer && (
-        <Section header="Waiting">
+        <Section header={deal.executorRegistered === false ? 'Invite executor' : 'Waiting'}>
           <div className="section-body">
             {deal.executorRegistered === false ? (
-              <>
-                <p>
-                  @{deal.executorUsername} hasn&apos;t started Don Trust yet. Share these links in
-                  order:
-                </p>
-                <ol className="invite-steps">
-                  <li>Executor taps Start in the bot → welcome + Open Don Trust</li>
-                  <li>Executor opens the deal in the Mini App</li>
-                </ol>
-                {deal.botStartLink ? (
-                  <InviteDeepLink
-                    url={deal.botStartLink}
-                    label="1. Start bot (share first)"
-                  />
-                ) : null}
-                {deal.inviteLink ? (
-                  <InviteDeepLink url={deal.inviteLink} label="2. Open deal in Mini App" />
-                ) : (
-                  <p className="hint-text">
-                    Invite links unavailable — set TELEGRAM_BOT_USERNAME on the server.
-                  </p>
-                )}
-              </>
+              <DealInvitePanel deal={deal} />
             ) : (
               <p>Waiting for @{deal.executorUsername} to accept.</p>
             )}

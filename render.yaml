@@ -55,6 +55,10 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false
+      - key: VITE_TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: VITE_TELEGRAM_TMA_APP_SHORT_NAME
+        sync: false
     routes:
       - type: rewrite
         source: /*

@@ -1,4 +1,9 @@
-import { DealStatus, type DealDto } from '@dontrust/shared';
+import {
+  buildBotInviteLink,
+  buildDealStartAppLink,
+  DealStatus,
+  type DealDto,
+} from '@dontrust/shared';
 import type { Deal, User } from '@prisma/client';
 import { config } from '../config.js';
 import { normalizeUsername, toDealDto } from './mappers.js';
@@ -16,18 +21,15 @@ export async function isExecutorRegistered(username: string): Promise<boolean> {
 }
 
 export function buildDealInviteLink(dealId: string): string | null {
-  if (!config.telegramBotUsername) return null;
-
-  const base = config.telegramTmaAppShortName
-    ? `https://t.me/${config.telegramBotUsername}/${config.telegramTmaAppShortName}`
-    : `https://t.me/${config.telegramBotUsername}`;
-
-  return `${base}?startapp=deal_${dealId}`;
+  return buildDealStartAppLink(
+    config.telegramBotUsername,
+    dealId,
+    config.telegramTmaAppShortName,
+  );
 }
 
 export function buildBotStartLink(dealId: string): string | null {
-  if (!config.telegramBotUsername) return null;
-  return `https://t.me/${config.telegramBotUsername}?start=inv_${dealId}`;
+  return buildBotInviteLink(config.telegramBotUsername, dealId);
 }
 
 async function applyInviteFields(

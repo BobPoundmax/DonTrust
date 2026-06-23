@@ -1,3 +1,4 @@
+import { buildDealStartAppLink } from '@dontrust/shared';
 import { config, isBotConfigured } from '../config.js';
 
 const BOT_API = 'https://api.telegram.org/bot';
@@ -48,35 +49,60 @@ export function getTmaWebAppUrl(): string | null {
   return config.telegramTmaUrl || null;
 }
 
-export function buildDealStartAppLink(dealId: string): string | null {
-  if (!config.telegramBotUsername) return null;
-
-  const base = config.telegramTmaAppShortName
-    ? `https://t.me/${config.telegramBotUsername}/${config.telegramTmaAppShortName}`
-    : `https://t.me/${config.telegramBotUsername}`;
-
-  return `${base}?startapp=deal_${dealId}`;
+export function buildDealStartAppLinkForConfig(dealId: string): string | null {
+  return buildDealStartAppLink(
+    config.telegramBotUsername,
+    dealId,
+    config.telegramTmaAppShortName,
+  );
 }
 
-export function buildOpenAppInlineKeyboard(dealId?: string): TelegramInlineKeyboard {
+export type AppKeyboardIntent = 'default' | 'invite' | 'deal';
+
+export function buildOpenAppInlineKeyboard(
+  dealId?: string,
+  intent: AppKeyboardIntent = dealId ? 'invite' : 'default',
+): TelegramInlineKeyboard {
   const tmaUrl = getTmaWebAppUrl();
   const row: Array<Record<string, unknown>> = [];
 
-  if (tmaUrl) {
+  if (dealId && intent === 'invite') {
+    if (tmaUrl) {
+      const invitesUrl = `${tmaUrl.replace(/\/$/, '')}/invites`;
+      row.push({
+        text: 'View invitation',
+        web_app: { url: invitesUrl },
+      });
+    } else {
+      const dealLink = buildDealStartAppLinkForConfig(dealId);
+      if (dealLink) {
+        row.push({
+          text: 'View invitation',
+          url: dealLink,
+        });
+      }
+    }
+  } else if (dealId && intent === 'deal') {
+    if (tmaUrl) {
+      const dealUrl = `${tmaUrl.replace(/\/$/, '')}/deals/${dealId}`;
+      row.push({
+        text: 'Open deal',
+        web_app: { url: dealUrl },
+      });
+    } else {
+      const dealLink = buildDealStartAppLinkForConfig(dealId);
+      if (dealLink) {
+        row.push({
+          text: 'Open deal',
+          url: dealLink,
+        });
+      }
+    }
+  } else if (tmaUrl) {
     row.push({
       text: 'Open Don Trust',
       web_app: { url: tmaUrl },
     });
-  }
-
-  if (dealId) {
-    const dealLink = buildDealStartAppLink(dealId);
-    if (dealLink) {
-      row.push({
-        text: 'Открыть сделку',
-        url: dealLink,
-      });
-    }
   }
 
   return { inline_keyboard: row.length > 0 ? [row] : [] };

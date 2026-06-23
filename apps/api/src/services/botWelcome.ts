@@ -4,15 +4,15 @@ import {
   sendDm,
 } from '../lib/telegramBot.js';
 
-const WELCOME_BASE = `Добро пожаловать в <b>Don Trust</b> — P2P escrow на TON.
+const WELCOME_BASE = `Welcome to <b>Don Trust</b> — P2P escrow on TON.
 
-Безопасные сделки: escrow, чат, AI-арбитраж.
+Secure deals with escrow, in-app chat, and AI arbitration.
 
-Нажмите «Open Don Trust» ниже, чтобы открыть приложение.`;
+Tap <b>Open Don Trust</b> below to launch the app.`;
 
 const WELCOME_INVITE_SUFFIX = `
 
-Вас пригласили к сделке. Сначала откройте приложение, чтобы принять приглашение.`;
+You have a deal invitation. Open Don Trust and accept it in Invites.`;
 
 export async function sendWelcomeMessage(
   telegramId: string | number,
@@ -22,9 +22,16 @@ export async function sendWelcomeMessage(
 
   let text = WELCOME_BASE;
   if (options?.dealId) {
+    text = WELCOME_BASE.replace(
+      'Tap <b>Open Don Trust</b> below to launch the app.',
+      'Tap <b>View invitation</b> below to accept the deal.',
+    );
     text += WELCOME_INVITE_SUFFIX;
   }
 
-  const keyboard = buildOpenAppInlineKeyboard(options?.dealId);
+  const keyboard = buildOpenAppInlineKeyboard(
+    options?.dealId,
+    options?.dealId ? 'invite' : 'default',
+  );
   await sendDm(telegramId, text, keyboard);
 }

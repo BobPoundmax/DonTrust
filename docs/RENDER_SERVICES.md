@@ -35,6 +35,8 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
 4. **Health check** (optional): set path `/health` on API service settings.
 5. **Static sites** — confirm env at build time:
    - `VITE_API_URL` = `https://dontrust-api.onrender.com` on both `dontrust-tma` and `dontrust-admin`
+   - `VITE_TELEGRAM_BOT_USERNAME` = same as API `TELEGRAM_BOT_USERNAME` (without `@`) on `dontrust-tma` — fallback for invite links in the UI
+   - `VITE_TELEGRAM_TMA_APP_SHORT_NAME` — optional, same as API if using `t.me/bot/appname`
 6. **TON Connect manifest** — after TMA URL is live, update `apps/tma/public/tonconnect-manifest.json` `url` field to `https://dontrust-tma.onrender.com` and redeploy TMA.
 7. **Admin bot (BotFather)** — create a second bot; set **Menu Button** → Web App URL `https://dontrust-admin.onrender.com`
 8. **Run migration** — API deploy runs `db:deploy`; after admin-panel migration, verify `platform_config` table exists.
