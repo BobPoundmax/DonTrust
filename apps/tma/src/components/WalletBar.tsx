@@ -63,7 +63,7 @@ export function WalletBar() {
               <span className="copyable-link-value wallet-address-value">{formatAddress(address)}</span>
               <span className="copyable-link-action wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
             </button>
-            <Button size="s" mode="outline" className="wallet-disconnect" onClick={handleDisconnect}>
+            <Button size="s" mode="outline" className="wallet-action-btn" onClick={handleDisconnect}>
               Disconnect
             </Button>
           </div>
@@ -79,8 +79,8 @@ export function WalletBar() {
             </div>
             <Button
               size="s"
-              mode="plain"
-              className="wallet-balance-refresh"
+              mode="outline"
+              className="wallet-action-btn"
               disabled={loading}
               onClick={() => void refresh()}
             >

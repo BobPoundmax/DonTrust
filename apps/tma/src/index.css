@@ -303,7 +303,7 @@ body {
 
 .wallet-bar-row {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
 }
 
@@ -361,9 +361,8 @@ body {
   font-size: 11px;
 }
 
-.wallet-disconnect {
+.wallet-action-btn {
   flex-shrink: 0;
-  align-self: stretch;
 }
 
 .wallet-connect-btn {
@@ -410,11 +409,6 @@ body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dontrust-hint);
-}
-
-.wallet-balance-refresh {
-  flex-shrink: 0;
-  align-self: stretch;
 }
 
 .wallet-balance-hint {
