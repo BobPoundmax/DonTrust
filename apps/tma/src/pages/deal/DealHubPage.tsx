@@ -96,14 +96,24 @@ export function DealHubPage() {
             {deal.executorRegistered === false ? (
               <>
                 <p>
-                  @{deal.executorUsername} hasn&apos;t started Don Trust yet. Share this link so
-                  they can accept the deal.
+                  @{deal.executorUsername} hasn&apos;t started Don Trust yet. Share these links in
+                  order:
                 </p>
+                <ol className="invite-steps">
+                  <li>Executor taps Start in the bot → welcome + Open Don Trust</li>
+                  <li>Executor opens the deal in the Mini App</li>
+                </ol>
+                {deal.botStartLink ? (
+                  <InviteDeepLink
+                    url={deal.botStartLink}
+                    label="1. Start bot (share first)"
+                  />
+                ) : null}
                 {deal.inviteLink ? (
-                  <InviteDeepLink url={deal.inviteLink} />
+                  <InviteDeepLink url={deal.inviteLink} label="2. Open deal in Mini App" />
                 ) : (
                   <p className="hint-text">
-                    Invite link unavailable — set TELEGRAM_BOT_USERNAME on the server.
+                    Invite links unavailable — set TELEGRAM_BOT_USERNAME on the server.
                   </p>
                 )}
               </>

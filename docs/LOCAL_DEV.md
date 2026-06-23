@@ -35,9 +35,49 @@ npm run dev -w @dontrust/admin
 ## Telegram Mini App testing
 
 1. Create a bot via [@BotFather](https://t.me/BotFather) and set **Menu Button** → Web App URL (use ngrok/cloudflared tunnel to `localhost:5173` for real initData).
-2. Set `TELEGRAM_BOT_TOKEN` in `.env` for initData HMAC validation.
-3. Set `TELEGRAM_BOT_USERNAME` (without `@`) so the API can build invite deeplinks for executors who have not started the bot.
-4. Without a bot token, dev mode accepts unsigned initData with a default user (`dev_customer`).
+2. Set in `.env`:
+   - `TELEGRAM_BOT_TOKEN` — initData HMAC validation + bot webhook
+   - `TELEGRAM_BOT_USERNAME` (without `@`) — invite deeplinks
+   - `TELEGRAM_TMA_URL` — tunnel or `http://localhost:5173` for Menu Button / welcome `web_app`
+   - Optional: `TELEGRAM_TMA_APP_SHORT_NAME` if using direct Mini App link (`t.me/bot/appname`)
+3. Without a bot token, dev mode accepts unsigned initData with a default user (`dev_customer`).
+
+## Client bot (webhook + welcome)
+
+On startup the API calls `setChatMenuButton` when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_TMA_URL` are set.
+
+For **`/start`** handling locally, expose the API via a tunnel and register the webhook:
+
+```powershell
+# Example: ngrok http 3001 → set in .env:
+# TELEGRAM_WEBHOOK_BASE_URL=https://xxxx.ngrok-free.app
+```
+
+Restart the API; it registers `POST {TELEGRAM_WEBHOOK_BASE_URL}/webhooks/telegram`.
+
+**Smoke test:**
+
+1. Open the bot in Telegram → **Start** → welcome message + inline **Open Don Trust**
+2. Menu button (left of message input) opens the Mini App
+3. `/start inv_{dealId}` → welcome + **Открыть сделку**
+
+Optional: `TELEGRAM_WEBHOOK_SECRET` — Telegram sends `X-Telegram-Bot-Api-Secret-Token`; set the same value in env.
+
+## Archive forum (shadow mirror)
+
+One-time setup per archive supergroup:
+
+1. Create a **private supergroup** (e.g. DonTrust Archive 1)
+2. Enable **Topics** (forum mode)
+3. Add your bot as **admin** with Post Messages, Manage Topics, Delete Messages
+4. Copy the group `chat_id` (e.g. `-1001234567890`) into `.env`:
+
+```env
+ARCHIVE_FORUM_LIST_IDS=-1001234567890
+ARCHIVE_TOPIC_THRESHOLD=900
+```
+
+After **both deposits** on a deal, the API creates a forum topic and mirrors TMA chat text there.
 
 ## TON Connect
 

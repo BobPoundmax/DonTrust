@@ -71,8 +71,10 @@ export interface DealDto {
   executor?: UserDto | null;
   /** Set when status is awaiting_executor */
   executorRegistered?: boolean;
-  /** Deeplink for executor who has not started the bot yet */
+  /** Deeplink for executor who has not started the bot yet (Mini App startapp) */
   inviteLink?: string | null;
+  /** Bot /start link for executor who has not started the bot yet */
+  botStartLink?: string | null;
 }
 
 export interface MessageDto {

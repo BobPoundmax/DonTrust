@@ -29,6 +29,18 @@ services:
         sync: false
       - key: TELEGRAM_BOT_USERNAME
         sync: false
+      - key: TELEGRAM_TMA_APP_SHORT_NAME
+        sync: false
+      - key: TELEGRAM_TMA_URL
+        sync: false
+      - key: TELEGRAM_WEBHOOK_BASE_URL
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: ARCHIVE_FORUM_LIST_IDS
+        sync: false
+      - key: ARCHIVE_TOPIC_THRESHOLD
+        value: "900"
       - key: CORS_ORIGIN
         sync: false
       - key: ADMIN_TELEGRAM_IDS

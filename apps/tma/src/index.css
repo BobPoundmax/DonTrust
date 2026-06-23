@@ -348,6 +348,32 @@ body {
   color: var(--dontrust-hint);
 }
 
+.invite-link-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.invite-link-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dontrust-hint);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.invite-steps {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--dontrust-hint);
+}
+
+.invite-steps li {
+  margin-bottom: 4px;
+}
+
 .wallet-address {
   flex: 1;
   min-width: 0;

@@ -1,0 +1,174 @@
+import { config, isBotConfigured } from '../config.js';
+
+const BOT_API = 'https://api.telegram.org/bot';
+
+export interface TelegramInlineKeyboard {
+  inline_keyboard: Array<Array<Record<string, unknown>>>;
+}
+
+interface TelegramApiResponse<T> {
+  ok: boolean;
+  result?: T;
+  description?: string;
+}
+
+export class TelegramBotError extends Error {
+  constructor(
+    message: string,
+    readonly method: string,
+  ) {
+    super(message);
+    this.name = 'TelegramBotError';
+  }
+}
+
+export async function callBotApi<T>(
+  method: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  if (!config.telegramBotToken) {
+    throw new TelegramBotError('TELEGRAM_BOT_TOKEN not configured', method);
+  }
+
+  const res = await fetch(`${BOT_API}${config.telegramBotToken}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const data = (await res.json()) as TelegramApiResponse<T>;
+  if (!data.ok) {
+    throw new TelegramBotError(data.description ?? `Bot API ${method} failed`, method);
+  }
+
+  return data.result as T;
+}
+
+export function getTmaWebAppUrl(): string | null {
+  return config.telegramTmaUrl || null;
+}
+
+export function buildDealStartAppLink(dealId: string): string | null {
+  if (!config.telegramBotUsername) return null;
+
+  const base = config.telegramTmaAppShortName
+    ? `https://t.me/${config.telegramBotUsername}/${config.telegramTmaAppShortName}`
+    : `https://t.me/${config.telegramBotUsername}`;
+
+  return `${base}?startapp=deal_${dealId}`;
+}
+
+export function buildOpenAppInlineKeyboard(dealId?: string): TelegramInlineKeyboard {
+  const tmaUrl = getTmaWebAppUrl();
+  const row: Array<Record<string, unknown>> = [];
+
+  if (tmaUrl) {
+    row.push({
+      text: 'Open Don Trust',
+      web_app: { url: tmaUrl },
+    });
+  }
+
+  if (dealId) {
+    const dealLink = buildDealStartAppLink(dealId);
+    if (dealLink) {
+      row.push({
+        text: 'Открыть сделку',
+        url: dealLink,
+      });
+    }
+  }
+
+  return { inline_keyboard: row.length > 0 ? [row] : [] };
+}
+
+export async function sendDm(
+  telegramId: string | number,
+  text: string,
+  replyMarkup?: TelegramInlineKeyboard,
+): Promise<void> {
+  const body: Record<string, unknown> = {
+    chat_id: telegramId,
+    text,
+    parse_mode: 'HTML',
+  };
+  if (replyMarkup && replyMarkup.inline_keyboard.length > 0) {
+    body.reply_markup = replyMarkup;
+  }
+  await callBotApi('sendMessage', body);
+}
+
+export async function setDefaultMenuButton(text = 'Open Don Trust'): Promise<void> {
+  const tmaUrl = getTmaWebAppUrl();
+  if (!tmaUrl) {
+    console.warn('[bot] TELEGRAM_TMA_URL not set — skipping setChatMenuButton');
+    return;
+  }
+
+  await callBotApi('setChatMenuButton', {
+    menu_button: {
+      type: 'web_app',
+      text,
+      web_app: { url: tmaUrl },
+    },
+  });
+}
+
+export async function setWebhook(url: string, secret?: string): Promise<void> {
+  const body: Record<string, unknown> = {
+    url,
+    allowed_updates: ['message'],
+  };
+  if (secret) {
+    body.secret_token = secret;
+  }
+  await callBotApi('setWebhook', body);
+}
+
+export async function deleteWebhook(): Promise<void> {
+  await callBotApi('deleteWebhook', { drop_pending_updates: false });
+}
+
+export async function createForumTopic(
+  chatId: string,
+  name: string,
+): Promise<{ message_thread_id: number }> {
+  const topicName = name.length > 128 ? `${name.slice(0, 125)}…` : name;
+  return callBotApi('createForumTopic', {
+    chat_id: chatId,
+    name: topicName,
+  });
+}
+
+export async function sendToTopic(
+  chatId: string,
+  threadId: number,
+  text: string,
+): Promise<void> {
+  await callBotApi('sendMessage', {
+    chat_id: chatId,
+    message_thread_id: threadId,
+    text,
+  });
+}
+
+export async function deleteForumTopic(chatId: string, threadId: number): Promise<void> {
+  await callBotApi('deleteForumTopic', {
+    chat_id: chatId,
+    message_thread_id: threadId,
+  });
+}
+
+export function botAvailable(): boolean {
+  return isBotConfigured();
+}
+
+export async function alertAdminsViaDm(text: string): Promise<void> {
+  if (!botAvailable() || config.adminTelegramIds.length === 0) return;
+
+  await Promise.all(
+    config.adminTelegramIds.map((id) =>
+      sendDm(id, text).catch((err) => console.error('[bot] admin alert failed', id, err)),
+    ),
+  );
+}

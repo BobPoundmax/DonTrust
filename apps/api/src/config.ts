@@ -23,7 +23,23 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  telegramTmaUrl: (process.env.TELEGRAM_TMA_URL ?? '').replace(/\/$/, ''),
+  telegramWebhookBaseUrl: (process.env.TELEGRAM_WEBHOOK_BASE_URL ?? '').replace(/\/$/, ''),
+  telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET ?? '',
+  archiveForumListIds: (process.env.ARCHIVE_FORUM_LIST_IDS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  archiveTopicThreshold: Number(process.env.ARCHIVE_TOPIC_THRESHOLD ?? 900),
 };
+
+export function isBotConfigured(): boolean {
+  return Boolean(config.telegramBotToken);
+}
+
+export function isArchiveConfigured(): boolean {
+  return config.archiveForumListIds.length > 0 && isBotConfigured();
+}
 
 export function isAdminTelegramId(telegramId: string): boolean {
   if (config.adminTelegramIds.length === 0 && config.nodeEnv === 'development') {

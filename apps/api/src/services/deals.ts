@@ -23,6 +23,8 @@ import {
   toMockTxDto,
 } from '../lib/mappers.js';
 import { enrichDealDto, enrichDealDtos } from '../lib/inviteLink.js';
+import { ensureArchiveTopic, mirrorMessageToArchive } from './archive.js';
+import { notifyDealInvite, notifyNewChatMessage } from './notifications.js';
 
 const OPEN_STATUSES: DealStatus[] = [
   DealStatus.AWAITING_CUSTOMER_DEPOSIT,
@@ -34,6 +36,10 @@ const OPEN_STATUSES: DealStatus[] = [
   DealStatus.GRACE_PERIOD,
   DealStatus.DISPUTED,
 ];
+
+function closedAtNow() {
+  return { closedAt: new Date() };
+}
 
 export async function upsertUserFromTelegram(data: {
   telegramId: string;
@@ -203,6 +209,10 @@ export async function mockCustomerDeposit(dealId: string, userId: string) {
     });
   });
 
+  void notifyDealInvite(updated.executorUsername, updated.title, updated.id).catch((err) =>
+    console.error('[notify] invite after deposit', err),
+  );
+
   return enrichDealDto(updated);
 }
 
@@ -252,6 +262,8 @@ export async function mockExecutorDeposit(dealId: string, userId: string) {
     });
   });
 
+  void ensureArchiveTopic(updated.id).catch((err) => console.error('[archive]', err));
+
   return toDealDto(updated);
 }
 
@@ -281,7 +293,7 @@ export async function cancelDeal(dealId: string, userId: string) {
     }
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.CANCELLED },
+      data: { status: DealStatus.CANCELLED, ...closedAtNow() },
       include: { customer: true, executor: true },
     });
   });
@@ -328,6 +340,14 @@ export async function postMessage(dealId: string, userId: string, body: string) 
     data: { dealId, senderId: userId, body: trimmed },
     include: { sender: true },
   });
+
+  void mirrorMessageToArchive(deal, message, message.sender).catch((err) =>
+    console.error('[archive] mirror', err),
+  );
+  void notifyNewChatMessage(deal, userId, trimmed).catch((err) =>
+    console.error('[notify] chat', err),
+  );
+
   return toMessageDto(message);
 }
 
@@ -393,6 +413,7 @@ export async function processAcceptance(
         data: {
           status: DealStatus.COMPLETED,
           agreedAmount: deal.amount,
+          ...closedAtNow(),
         },
         include: { customer: true, executor: true },
       });
@@ -445,7 +466,7 @@ export async function executorAgreeRenegotiation(dealId: string, userId: string)
     });
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.COMPLETED },
+      data: { status: DealStatus.COMPLETED, ...closedAtNow() },
       include: { customer: true, executor: true },
     });
   });
@@ -678,7 +699,11 @@ export async function processGracePeriodTransitions() {
       });
       await tx.deal.update({
         where: { id: deal.id },
-        data: { status: DealStatus.COMPLETED, agreedAmount: deal.amount },
+        data: {
+          status: DealStatus.COMPLETED,
+          agreedAmount: deal.amount,
+          ...closedAtNow(),
+        },
       });
     });
   }

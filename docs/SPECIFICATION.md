@@ -713,6 +713,22 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Admin API:** settings, dispute queue, dispute detail, finalize decision (mock release)
 - **Alternatives considered:** Admin routes в TMA; allowlist в DB; username-based allowlist
 
+### ADR-0012 — Client bot webhook, welcome, archive mirror MVP
+
+- **Date:** 2026-06-23
+- **Context:** ADR-0009 отложил bot DM, archive mirror и webhook; нужен end-to-end bot onboarding и shadow archive для споров.
+- **Decision:**
+  - **Webhook** `POST /webhooks/telegram` на API; `setWebhook` + `setChatMenuButton` при старте (если env заданы)
+  - **`/start`** → upsert user → приветствие RU + inline **Open Don Trust** (`web_app` → `TELEGRAM_TMA_URL`)
+  - **`/start inv_{dealId}`** → то же + кнопка «Открыть сделку» (`startapp=deal_{id}`)
+  - **Menu Button** (Wallet pattern) — постоянная кнопка слева от input в чате с ботом
+  - **Invite links:** `start=inv_{id}` (bot) + `startapp=deal_{id}` (TMA)
+  - **Archive:** после обоих депозитов → `createForumTopic` в forum из `ARCHIVE_FORUM_LIST_IDS`; mirror текстовых сообщений TMA → topic
+  - **DM:** новое сообщение в чате сделки, приглашение исполнителю (если уже в базе)
+  - **Fail-safe:** без token / forum IDs — API без изменений, warning в лог
+  - **Scope iteration 1:** текст only; edit/delete, files, lazy AI, retention cron — позже
+- **Alternatives considered:** Long polling only; ReplyKeyboard вместо Menu Button; GrammY/Telegraf
+
 ---
 
 ## Open questions
@@ -720,14 +736,14 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
 _Unresolved items for future sessions._
 
 1. Язык смарт-контрактов: FunC vs Tact vs другой
-2. Telegram Bot: команды, deep links, push-уведомления о статусах спора
+2. Telegram Bot: push-уведомления о статусах спора (частично: chat + invite реализованы в ADR-0012)
 3. Критерии «слишком сложное дело» для AI
 4. MVP timeline и первый тип сделки (услуга vs товар)
 5. Юридическая модель (disclaimer, jurisdiction)
 6. On-chain логика partial release, auto-release и распределения залога
 7. Срок апелляции после решения AI (лимит по времени?)
 8. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
-9. Формат deeplink (payload в `startapp`, срок жизни ссылки)
+9. Срок жизни invite/deeplink ссылок (формат зафиксирован: `startapp=deal_{id}`, `start=inv_{dealId}`)
 10. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
 11. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
 12. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
@@ -751,3 +767,4 @@ _Unresolved items for future sessions._
 | 2026-06-21 | Admin panel MVP: allowlist, platform config, dispute queue (ADR-0011) |
 | 2026-06-22 | Invite deeplink UI on deal hub when executor has not started the bot (ADR-0005) |
 | 2026-06-23 | WalletBar: TON and USDT balances via TonAPI (testnet), refresh on connect and manual button |
+| 2026-06-23 | Client bot webhook, welcome + Menu Button, archive topic mirror, chat/invite DM (ADR-0012) |

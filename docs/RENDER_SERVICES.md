@@ -24,6 +24,12 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
    - `JWT_SECRET` — **Generate** or paste a long random string
    - `TELEGRAM_BOT_TOKEN` — from @BotFather (client TMA bot)
    - `TELEGRAM_BOT_ADMIN_TOKEN` — from @BotFather (separate admin bot / admin Mini App)
+   - `TELEGRAM_BOT_USERNAME` — bot username without `@`
+   - `TELEGRAM_TMA_URL` — `https://dontrust-tma.onrender.com`
+   - `TELEGRAM_TMA_APP_SHORT_NAME` — if Mini App uses `t.me/bot/appname` (optional)
+   - `TELEGRAM_WEBHOOK_BASE_URL` — `https://dontrust-api.onrender.com` (registers bot webhook on deploy)
+   - `TELEGRAM_WEBHOOK_SECRET` — optional secret for webhook header verification
+   - `ARCHIVE_FORUM_LIST_IDS` — comma-separated archive supergroup chat IDs (optional until forum ready)
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
    - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)
 4. **Health check** (optional): set path `/health` on API service settings.
@@ -42,6 +48,12 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
 3. Open a dispute in TMA → **Escalate to admin** or **Appeal to admin**
 4. Admin **Dispute queue** shows the deal → open → set refund % → **Finalize decision**
 5. Deal status in TMA becomes `completed`
+
+## Client bot smoke test
+
+1. Open client bot → **Start** → welcome + inline **Open Don Trust**; menu button opens TMA
+2. Complete a deal (both deposits) → archive topic appears in configured forum (if `ARCHIVE_FORUM_LIST_IDS` set)
+3. Send a chat message in TMA → mirror in topic + DM to the other party
 
 ---
 

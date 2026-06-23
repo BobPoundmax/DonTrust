@@ -25,6 +25,11 @@ export function buildDealInviteLink(dealId: string): string | null {
   return `${base}?startapp=deal_${dealId}`;
 }
 
+export function buildBotStartLink(dealId: string): string | null {
+  if (!config.telegramBotUsername) return null;
+  return `https://t.me/${config.telegramBotUsername}?start=inv_${dealId}`;
+}
+
 async function applyInviteFields(
   dto: DealDto,
   dealId: string,
@@ -33,6 +38,7 @@ async function applyInviteFields(
   dto.executorRegistered = executorRegistered;
   if (!executorRegistered) {
     dto.inviteLink = buildDealInviteLink(dealId);
+    dto.botStartLink = buildBotStartLink(dealId);
   }
   return dto;
 }

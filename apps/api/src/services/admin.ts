@@ -116,7 +116,11 @@ export async function adminResolveDispute(
     });
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.COMPLETED, agreedAmount: releaseToExecutor },
+      data: {
+        status: DealStatus.COMPLETED,
+        agreedAmount: releaseToExecutor,
+        closedAt: new Date(),
+      },
       include: { customer: true, executor: true },
     });
   });
@@ -149,7 +153,11 @@ export async function executeDisputeRelease(
 
   return tx.deal.update({
     where: { id: deal.id },
-    data: { status: DealStatus.COMPLETED, agreedAmount: releaseToExecutor },
+    data: {
+      status: DealStatus.COMPLETED,
+      agreedAmount: releaseToExecutor,
+      closedAt: new Date(),
+    },
     include: { customer: true, executor: true },
   });
 }
