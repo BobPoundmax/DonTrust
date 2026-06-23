@@ -110,7 +110,7 @@ function AppRoutes() {
 export function App() {
   return (
     <TonConnectUIProvider manifestUrl={manifestUrl} uiPreferences={tonConnectUiPreferences}>
-      <AppRoot appearance="dark" platform="ios" className="dontrust-app-root">
+      <AppRoot appearance="dark" platform="base" className="dontrust-app-root">
         <AuthProvider>
           <BrowserRouter>
             <AppRoutes />

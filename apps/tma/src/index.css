@@ -226,6 +226,17 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  --tgui--outline: var(--dontrust-border);
+}
+
+.dontrust-app-root .form-stack .tgui-0f5050defacbf813 {
+  background: var(--dontrust-secondary-bg);
+}
+
+.dontrust-app-root .form-stack .tgui-9f9a52f695b85cc9 {
+  color: var(--dontrust-hint);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .main-nav {

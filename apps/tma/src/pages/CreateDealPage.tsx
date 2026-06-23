@@ -1,7 +1,7 @@
 import { DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Input, Select, Textarea } from '@telegram-apps/telegram-ui';
+import { Button, Input, Section, Select, Textarea } from '@telegram-apps/telegram-ui';
 import { Currency, type CreateDealRequest } from '@dontrust/shared';
 import { api } from '../api/client';
 import { NavLinks } from '../components/NavLinks';
@@ -70,45 +70,47 @@ export function CreateDealPage() {
       <WalletBar />
       <NavLinks />
 
-      <div className="form-stack">
-        <Input
-          header="Title"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-        />
-        <Textarea
-          header="Brief / scope"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-        <Input
-          header="Amount"
-          type="number"
-          value={form.amount}
-          onChange={(e) => setForm({ ...form, amount: e.target.value })}
-        />
-        <Select
-          header="Currency"
-          value={form.currency}
-          onChange={(e) =>
-            setForm({ ...form, currency: e.target.value as CreateDealRequest['currency'] })
-          }
-        >
-          <option value={Currency.USDT}>USDT</option>
-          <option value={Currency.TON}>TON</option>
-        </Select>
-        <Input
-          header="Executor @username"
-          value={form.executorUsername}
-          onChange={(e) => setForm({ ...form, executorUsername: e.target.value })}
-        />
-        <Input
-          header="Deadline"
-          type="datetime-local"
-          value={form.deadline}
-          onChange={(e) => setForm({ ...form, deadline: e.target.value })}
-        />
-      </div>
+      <Section header="Deal details">
+        <div className="form-stack">
+          <Input
+            header="Title"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+          />
+          <Textarea
+            header="Brief / scope"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+          <Input
+            header="Amount"
+            type="number"
+            value={form.amount}
+            onChange={(e) => setForm({ ...form, amount: e.target.value })}
+          />
+          <Select
+            header="Currency"
+            value={form.currency}
+            onChange={(e) =>
+              setForm({ ...form, currency: e.target.value as CreateDealRequest['currency'] })
+            }
+          >
+            <option value={Currency.USDT}>USDT</option>
+            <option value={Currency.TON}>TON</option>
+          </Select>
+          <Input
+            header="Executor @username"
+            value={form.executorUsername}
+            onChange={(e) => setForm({ ...form, executorUsername: e.target.value })}
+          />
+          <Input
+            header="Deadline"
+            type="datetime-local"
+            value={form.deadline}
+            onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+          />
+        </div>
+      </Section>
 
       {error && <p className="error-text section-gap">{error}</p>}
 
