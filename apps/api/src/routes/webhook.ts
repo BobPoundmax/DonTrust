@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { config } from '../config.js';
-import { upsertUserFromTelegram } from '../services/deals.js';
+import { listInvites, upsertUserFromTelegram } from '../services/deals.js';
 import { sendWelcomeMessage } from '../services/botWelcome.js';
 
 interface TelegramUser {
@@ -51,7 +51,7 @@ webhookRoutes.post('/webhooks/telegram', async (c) => {
   const startPayload = message.text.split(/\s+/)[1]?.trim();
 
   try {
-    await upsertUserFromTelegram({
+    const user = await upsertUserFromTelegram({
       telegramId,
       username: message.from.username,
       firstName: message.from.first_name,
@@ -63,7 +63,12 @@ webhookRoutes.post('/webhooks/telegram', async (c) => {
       if (!dealId) dealId = undefined;
     }
 
-    await sendWelcomeMessage(telegramId, dealId ? { dealId } : undefined);
+    const pendingInviteCount = dealId ? 0 : (await listInvites(user)).length;
+
+    await sendWelcomeMessage(telegramId, {
+      dealId,
+      pendingInviteCount,
+    });
   } catch (err) {
     console.error('[webhook] /start handler failed', err);
   }

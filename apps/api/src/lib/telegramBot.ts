@@ -81,7 +81,7 @@ export function buildDealStartAppLinkForConfig(dealId: string): string | null {
   );
 }
 
-export type AppKeyboardIntent = 'default' | 'invite' | 'deal';
+export type AppKeyboardIntent = 'default' | 'invite' | 'invites' | 'deal';
 
 export function buildOpenAppInlineKeyboard(
   dealId?: string,
@@ -89,42 +89,46 @@ export function buildOpenAppInlineKeyboard(
 ): TelegramInlineKeyboard {
   const tmaUrl = getTmaWebAppUrl();
   const row: Array<Record<string, unknown>> = [];
+  const baseUrl = tmaUrl?.replace(/\/$/, '');
 
   if (dealId && intent === 'invite') {
-    if (tmaUrl) {
-      const invitesUrl = `${tmaUrl.replace(/\/$/, '')}/invites`;
+    if (baseUrl) {
       row.push({
-        text: 'View invitation',
-        web_app: { url: invitesUrl },
+        text: 'Принять сделку',
+        web_app: { url: `${baseUrl}/invites` },
       });
     } else {
       const dealLink = buildDealStartAppLinkForConfig(dealId);
       if (dealLink) {
         row.push({
-          text: 'View invitation',
+          text: 'Принять сделку',
           url: dealLink,
         });
       }
     }
+  } else if (intent === 'invites' && baseUrl) {
+    row.push({
+      text: 'Принять сделку',
+      web_app: { url: `${baseUrl}/invites` },
+    });
   } else if (dealId && intent === 'deal') {
-    if (tmaUrl) {
-      const dealUrl = `${tmaUrl.replace(/\/$/, '')}/deals/${dealId}`;
+    if (baseUrl) {
       row.push({
-        text: 'Open deal',
-        web_app: { url: dealUrl },
+        text: 'Открыть сделку',
+        web_app: { url: `${baseUrl}/deals/${dealId}` },
       });
     } else {
       const dealLink = buildDealStartAppLinkForConfig(dealId);
       if (dealLink) {
         row.push({
-          text: 'Open deal',
+          text: 'Открыть сделку',
           url: dealLink,
         });
       }
     }
   } else if (tmaUrl) {
     row.push({
-      text: 'Open Don Trust',
+      text: 'Открыть Don Trust',
       web_app: { url: tmaUrl },
     });
   }
@@ -148,7 +152,7 @@ export async function sendDm(
   await callBotApi('sendMessage', body);
 }
 
-export async function setDefaultMenuButton(text = 'Open Don Trust'): Promise<void> {
+export async function setDefaultMenuButton(text = 'Открыть Don Trust'): Promise<void> {
   const tmaUrl = getTmaWebAppUrl();
   if (!tmaUrl) {
     console.warn('[bot] TELEGRAM_TMA_URL not set — skipping setChatMenuButton');
