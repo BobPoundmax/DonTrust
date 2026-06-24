@@ -440,7 +440,7 @@ Bot **не может** создать новый forum programmatically — т�
 
 1. Создать **private supergroup** «DonTrust Archive N»
 2. **Enable Topics** (forum mode)
-3. Добавить **@DonTrustBot** admin: Post Messages, Manage Topics, Delete Messages
+3. Добавить **@DonTrust_bot** admin: Post Messages, Manage Topics, Delete Messages
 4. Скопировать `chat_id` → append в `ARCHIVE_FORUM_LIST_IDS`
 5. Создатель может **выйти** — bot остаётся единственным оператором archive
 
