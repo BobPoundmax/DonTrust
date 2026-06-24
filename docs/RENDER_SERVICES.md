@@ -59,6 +59,40 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
 
 ---
 
+## SPA routing (TMA and Admin)
+
+Both static sites use React Router (`BrowserRouter`) with path-based URLs such as `/deals/:id`, `/invites`, and `/history`. On a full page refresh the CDN must serve `index.html` for those paths; otherwise Render returns a blank **Not Found** page before React loads.
+
+**Required rule** on each static site (`dontrust-tma`, `dontrust-admin`):
+
+| Type | Source | Destination |
+|------|--------|-------------|
+| Rewrite | `/*` | `/index.html` |
+
+This rule is defined in [`render.yaml`](../render.yaml). If a service was created manually (MCP or Dashboard) before Blueprint sync, verify the rule exists:
+
+- [dontrust-tma → Redirects/Rewrites](https://dashboard.render.com/static/srv-d8s2nkr7uimc73fsi4rg)
+- [dontrust-admin → Redirects/Rewrites](https://dashboard.render.com/static/srv-d8s2npj7uimc73fsia70)
+
+The rule takes effect immediately; no redeploy is needed.
+
+**Smoke test** (browser or `curl -I`):
+
+1. `https://dontrust-tma.onrender.com/invites` → **200** (not 404)
+2. `https://dontrust-tma.onrender.com/deals/{any-id}` → **200**
+3. In Telegram TMA: open a deal or Invites/History tab → refresh → app loads (spinner, then content)
+4. `https://dontrust-admin.onrender.com/disputes` → **200**
+
+To add the rule via API (requires `RENDER_API_KEY`):
+
+```powershell
+$body = @{ type = 'rewrite'; source = '/*'; destination = '/index.html'; priority = 0 } | ConvertTo-Json
+Invoke-RestMethod -Uri 'https://api.render.com/v1/services/{serviceId}/routes' -Method POST `
+  -Headers @{ Authorization = "Bearer $env:RENDER_API_KEY" } -ContentType 'application/json' -Body $body
+```
+
+---
+
 ## Blueprint sync (alternative)
 
 Instead of manual MCP-created services, you can use **Blueprint** from repo:
