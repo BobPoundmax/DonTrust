@@ -15,6 +15,44 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
 
 ---
 
+## Production verified (2026-06-24)
+
+| Check | Status |
+|-------|--------|
+| API `/health` | `ok`, `mockBlockchain: true`, `inviteLinksEnabled: true` |
+| API deploy | Live on `main` (`a6588f0`+) |
+| Postgres `dontrust-db` | Available (Basic 256MB) |
+| TMA / Admin static deploys | Live on `main` |
+| SPA rewrite `/*` → `/index.html` | **200** on `/invites`, `/deals/:id`, `/disputes` |
+| `DATABASE_URL` | Linked (internal) |
+| `JWT_SECRET`, bot tokens, `CORS_ORIGIN`, `ADMIN_TELEGRAM_IDS` | Set |
+| `TELEGRAM_TMA_URL`, `TELEGRAM_WEBHOOK_BASE_URL` | Set — webhook registers on API start |
+| `VITE_API_URL` (TMA + Admin) | Set |
+| `VITE_TELEGRAM_BOT_USERNAME` (TMA) | Set |
+| Client bot Menu Button | Set on API startup (`setChatMenuButton`) |
+| Admin bot Menu Button | Set via Bot API → `https://dontrust-admin.onrender.com` |
+| TON Connect manifest | Points to `https://dontrust-tma.onrender.com` |
+| `ARCHIVE_FORUM_LIST_IDS` | **Pending** — one-time forum setup (see below) |
+
+**Health flags** (after health endpoint deploy):
+
+```json
+GET https://dontrust-api.onrender.com/health
+{
+  "ok": true,
+  "mockBlockchain": true,
+  "inviteLinksEnabled": true,
+  "botConfigured": true,
+  "archiveConfigured": false,
+  "webhookConfigured": true,
+  "tmaUrlConfigured": true
+}
+```
+
+When `archiveConfigured` is `false`, archive topic mirror is skipped; TMA chat and bot DM still work.
+
+---
+
 ## Before first successful deploy
 
 1. **Push code to GitHub** — Render deploys from `main`; local MVP code must be committed and pushed.
@@ -40,6 +78,13 @@ Infrastructure as code: [`render.yaml`](../render.yaml) at repo root (includes a
 6. **TON Connect manifest** — after TMA URL is live, update `apps/tma/public/tonconnect-manifest.json` `url` field to `https://dontrust-tma.onrender.com` and redeploy TMA.
 7. **Admin bot (BotFather)** — create a second bot; set **Menu Button** → Web App URL `https://dontrust-admin.onrender.com`
 8. **Run migration** — API deploy runs `db:deploy`; after admin-panel migration, verify `platform_config` table exists.
+
+### Archive forum (one-time, still required)
+
+1. Create private supergroup **DonTrust Archive 1** with **Topics** enabled
+2. Add **@DonTrust_bot** as admin: Post Messages, Manage Topics, Delete Messages
+3. Copy `chat_id` (format `-100…`) → `ARCHIVE_FORUM_LIST_IDS` on API → redeploy
+4. **Auto-detect:** when the bot is promoted to admin in a forum supergroup, admins receive a DM with the `chat_id` to paste into env
 
 ---
 

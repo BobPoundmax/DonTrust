@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { config } from '../config.js';
+import { alertAdminsViaDm } from '../lib/telegramBot.js';
 import { listInvites, upsertUserFromTelegram } from '../services/deals.js';
 import { sendWelcomeMessage } from '../services/botWelcome.js';
 
@@ -9,16 +10,48 @@ interface TelegramUser {
   first_name?: string;
 }
 
+interface TelegramChat {
+  id: number;
+  type: string;
+  title?: string;
+  is_forum?: boolean;
+}
+
 interface TelegramMessage {
   message_id: number;
   from?: TelegramUser;
-  chat: { id: number; type: string };
+  chat: TelegramChat;
   text?: string;
+}
+
+interface TelegramChatMemberUpdated {
+  chat: TelegramChat;
+  new_chat_member: { status: string; user?: TelegramUser };
 }
 
 interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
+  my_chat_member?: TelegramChatMemberUpdated;
+}
+
+async function handleForumSetupDetection(update: TelegramUpdate): Promise<void> {
+  const memberUpdate = update.my_chat_member;
+  if (!memberUpdate) return;
+
+  const { chat, new_chat_member: member } = memberUpdate;
+  if (member.status !== 'administrator') return;
+  if (chat.type !== 'supergroup' || !chat.is_forum) return;
+
+  const title = chat.title ?? 'Archive forum';
+  const message =
+    `📁 <b>Archive forum detected</b>\n\n` +
+    `Group: ${title}\n` +
+    `chat_id: <code>${chat.id}</code>\n\n` +
+    `Add to API env <code>ARCHIVE_FORUM_LIST_IDS=${chat.id}</code> on Render and redeploy API.`;
+
+  console.log(`[archive-setup] forum supergroup detected: ${chat.id} (${title})`);
+  await alertAdminsViaDm(message);
 }
 
 export const webhookRoutes = new Hono();
@@ -40,6 +73,12 @@ webhookRoutes.post('/webhooks/telegram', async (c) => {
     update = await c.req.json<TelegramUpdate>();
   } catch {
     return c.json({ error: 'Invalid JSON' }, 400);
+  }
+
+  try {
+    await handleForumSetupDetection(update);
+  } catch (err) {
+    console.error('[webhook] forum setup detection failed', err);
   }
 
   const message = update.message;

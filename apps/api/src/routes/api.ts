@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { areInviteLinksEnabled, config, isAdminTelegramId } from '../config.js';
+import {
+  areInviteLinksEnabled,
+  config,
+  isAdminTelegramId,
+  isArchiveConfigured,
+  isBotConfigured,
+} from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
 import { enrichDealDto } from '../lib/inviteLink.js';
@@ -44,6 +50,10 @@ app.get('/health', (c) =>
     ok: true,
     mockBlockchain: config.mockBlockchain,
     inviteLinksEnabled: areInviteLinksEnabled(),
+    botConfigured: isBotConfigured(),
+    archiveConfigured: isArchiveConfigured(),
+    webhookConfigured: Boolean(config.telegramWebhookBaseUrl),
+    tmaUrlConfigured: Boolean(config.telegramTmaUrl),
   }),
 );
 

@@ -171,7 +171,7 @@ export async function setDefaultMenuButton(text = 'Открыть Don Trust'): P
 export async function setWebhook(url: string, secret?: string): Promise<void> {
   const body: Record<string, unknown> = {
     url,
-    allowed_updates: ['message'],
+    allowed_updates: ['message', 'my_chat_member'],
   };
   if (secret) {
     body.secret_token = secret;
