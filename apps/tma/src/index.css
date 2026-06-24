@@ -486,6 +486,7 @@ body {
   border-radius: 14px;
 }
 
+.dontrust-app-root .list-section > a,
 .dontrust-app-root .tgui-4b78bed6e925088e > a {
   display: block;
   color: inherit;
