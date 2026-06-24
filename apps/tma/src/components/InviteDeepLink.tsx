@@ -18,7 +18,6 @@ export function InviteDeepLink({ url, label }: InviteDeepLinkProps) {
     try {
       await copyToClipboard(url);
       window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
-      window.Telegram?.WebApp?.showAlert?.('Link copied');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch (e) {

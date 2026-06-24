@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
+import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
 import { DealSummary } from '../../components/DealSummary';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
@@ -65,10 +66,9 @@ export function DealAcceptancePage() {
 
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
 
-      {(deal.status === DealStatus.AWAITING_ACCEPTANCE ||
-        deal.status === DealStatus.RENEGOTIATION) &&
-        customer && (
-          <Section header="Customer acceptance">
+      {deal.status === DealStatus.AWAITING_ACCEPTANCE && customer && (
+        <Section header="Customer acceptance">
+          <div className="section-body">
             <Button
               stretched
               loading={actionLoading}
@@ -120,44 +120,42 @@ export function DealAcceptancePage() {
             >
               Reject quality → dispute
             </Button>
-          </Section>
-        )}
+          </div>
+        </Section>
+      )}
+
+      {deal.status === DealStatus.RENEGOTIATION && customer && (
+        <Section header="Customer acceptance">
+          <div className="section-body">
+            <p className="deal-warning-banner deal-warning-banner--info">
+              Proposal sent: {deal.agreedAmount} {deal.currency}. Waiting for executor response.
+            </p>
+          </div>
+        </Section>
+      )}
 
       {deal.status === DealStatus.RENEGOTIATION && executor && (
-        <Section header="Renegotiation">
-          <p>
-            Customer proposed: {deal.agreedAmount} {deal.currency}
-          </p>
-          <Button
-            stretched
-            loading={actionLoading}
-            onClick={() =>
-              void runAction(async () => {
-                if (!token || !id) return;
-                await api.agreeRenegotiation(token, id);
-              })
-            }
-          >
-            Agree to amount
-          </Button>
-          <Button
-            stretched
-            mode="bezeled"
-            loading={actionLoading}
-            onClick={() =>
-              void runAction(async () => {
-                if (!token || !id) return;
-                await api.openDispute(token, id, {
-                  sliderPercent: 75,
-                  reason: 'Disagree with lowered amount',
-                });
-                navigate(`/deals/${id}/dispute`);
-              })
-            }
-          >
-            Dispute (1–100% slider preset 75%)
-          </Button>
-        </Section>
+        <DealRenegotiationPanel
+          deal={deal}
+          role="executor"
+          loading={actionLoading}
+          onAgree={() =>
+            void runAction(async () => {
+              if (!token || !id) return;
+              await api.agreeRenegotiation(token, id);
+            })
+          }
+          onDispute={() =>
+            void runAction(async () => {
+              if (!token || !id) return;
+              await api.openDispute(token, id, {
+                sliderPercent: 75,
+                reason: 'Disagree with lowered amount',
+              });
+              navigate(`/deals/${id}/dispute`);
+            })
+          }
+        />
       )}
     </div>
   );

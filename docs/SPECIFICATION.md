@@ -309,6 +309,16 @@ flowchart TB
 | `awaiting_executor` | исполнитель | Accept deal |
 | `awaiting_executor` | заказчик | Cancel deal (popup confirm) |
 | `grace_period` | заказчик | Banner: 7 дней до auto-release |
+| `renegotiation` | исполнитель | Counter-offer banner + Agree / Dispute |
+| `renegotiation` | заказчик | Banner: предложение отправлено |
+
+**Progress (trunk + branches, v1 happy path):**
+
+| Тип | Шаги |
+|-----|------|
+| Trunk (всегда) | Escrow → Executor → Deposits → Work → Result → Review → Paid |
+| Branch (условно) | Counter-offer (`renegotiation`), Grace period (`grace_period`) |
+| v2 | Dispute / AI / Admin — отдельные шаги |
 
 **Actions → sub-routes по статусу:**
 
@@ -318,7 +328,7 @@ flowchart TB
 | `awaiting_executor_deposit` | Deposit | исполнитель |
 | `active` … `disputed` | Chat | обе |
 | `active`, `grace_period` | Deliver | исполнитель |
-| `awaiting_acceptance`, `renegotiation` | Acceptance | заказчик / исполнитель |
+| `awaiting_acceptance`, `renegotiation` | Acceptance | заказчик / исполнитель (при `renegotiation` Chat — отдельная секция на hub) |
 | `disputed` | Dispute | обе |
 | `active` | Open dispute → Dispute | обе |
 
@@ -767,6 +777,7 @@ _Unresolved items for future sessions._
 | 2026-06-21 | Admin panel MVP: allowlist, platform config, dispute queue (ADR-0011) |
 | 2026-06-22 | Invite deeplink UI on deal hub when executor has not started the bot (ADR-0005) |
 | 2026-06-23 | WalletBar: TON and USDT balances via TonAPI (testnet), refresh on connect and manual button |
+| 2026-06-23 | TMA Progress: trunk timeline + counter-offer/grace branches; renegotiation hub panel with payment warnings; invite copy without popup |
 | 2026-06-23 | Client bot webhook, welcome + Menu Button, archive topic mirror, chat/invite DM (ADR-0012) |
 | 2026-06-23 | Single customer invite link (bot start=inv_{id}); bot routes to Invites; copy-on-click UI |
 | 2026-06-24 | Invite links: auto-resolve bot username via getMe when env missing; health inviteLinksEnabled |

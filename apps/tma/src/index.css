@@ -195,6 +195,78 @@ body {
   box-shadow: 0 0 8px rgba(201, 168, 108, 0.45);
 }
 
+.deal-timeline-step.current {
+  color: var(--dontrust-text);
+  font-weight: 600;
+}
+
+.deal-timeline-step.current::before {
+  background: var(--dontrust-primary);
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(201, 168, 108, 0.55);
+}
+
+.deal-timeline-step.branch {
+  padding-left: 24px;
+}
+
+.deal-timeline-step.branch::before {
+  left: 8px;
+  width: 6px;
+  height: 6px;
+  border: 1px dashed var(--dontrust-hint);
+  background: transparent;
+  opacity: 0.7;
+}
+
+.deal-timeline-step.branch.current::before,
+.deal-timeline-step.branch.done::before {
+  border-style: solid;
+  background: var(--dontrust-primary);
+  border-color: var(--dontrust-primary);
+  opacity: 1;
+}
+
+.deal-timeline-step.warning.current {
+  color: var(--dontrust-danger);
+}
+
+.deal-timeline-step.warning.current::before {
+  background: var(--dontrust-danger);
+  box-shadow: 0 0 8px rgba(224, 122, 106, 0.45);
+}
+
+.deal-warning-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dontrust-danger);
+  background: rgba(224, 122, 106, 0.1);
+  border: 1px solid rgba(224, 122, 106, 0.25);
+}
+
+.deal-warning-banner--info {
+  color: var(--dontrust-text);
+  background: var(--dontrust-primary-soft);
+  border-color: rgba(201, 168, 108, 0.25);
+}
+
+.action-cell-secondary .tgui-0f5050defacbf813 {
+  opacity: 0.85;
+  background: var(--dontrust-surface);
+}
+
+.secondary-route-link {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dontrust-link);
+  text-decoration: none;
+  padding: 8px 0;
+}
+
 .timeline-hint {
   font-size: 13px;
   color: var(--dontrust-hint);

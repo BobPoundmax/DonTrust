@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
+import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
 import { DealSummary } from '../../components/DealSummary';
 import { DealTimeline } from '../../components/DealTimeline';
 import { DealInvitePanel } from '../../components/DealInvitePanel';
@@ -85,7 +86,7 @@ export function DealHubPage() {
       <NavLinks />
 
       <DealSummary deal={deal} />
-      <DealTimeline deal={deal} />
+      <DealTimeline deal={deal} userId={user?.id} />
       <DealActionCells deal={deal} userId={user?.id} />
 
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
@@ -121,6 +122,35 @@ export function DealHubPage() {
             Accept deal
           </Button>
         </Section>
+      )}
+
+      {deal.status === DealStatus.RENEGOTIATION && executor && (
+        <DealRenegotiationPanel
+          deal={deal}
+          role="executor"
+          loading={actionLoading}
+          onAgree={() =>
+            void runAction(async () => {
+              if (!token || !id) return;
+              const d = await api.agreeRenegotiation(token, id);
+              setDeal(d);
+            })
+          }
+          onDispute={() =>
+            void runAction(async () => {
+              if (!token || !id) return;
+              await api.openDispute(token, id, {
+                sliderPercent: 75,
+                reason: 'Disagree with lowered amount',
+              });
+              navigate(`/deals/${id}/dispute`);
+            })
+          }
+        />
+      )}
+
+      {deal.status === DealStatus.RENEGOTIATION && customer && (
+        <DealRenegotiationPanel deal={deal} role="customer" loading={actionLoading} showDetailsLink />
       )}
 
       {deal.status === DealStatus.GRACE_PERIOD && customer && (
