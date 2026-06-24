@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { config, isAdminTelegramId } from '../config.js';
+import { areInviteLinksEnabled, config, isAdminTelegramId } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
 import { enrichDealDto } from '../lib/inviteLink.js';
@@ -40,7 +40,11 @@ import type {
 const app = new Hono<{ Variables: AuthVariables }>();
 
 app.get('/health', (c) =>
-  c.json({ ok: true, mockBlockchain: config.mockBlockchain }),
+  c.json({
+    ok: true,
+    mockBlockchain: config.mockBlockchain,
+    inviteLinksEnabled: areInviteLinksEnabled(),
+  }),
 );
 
 app.post('/auth/telegram', async (c) => {

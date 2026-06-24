@@ -1,11 +1,13 @@
 import { config, isBotConfigured } from '../config.js';
-import { setDefaultMenuButton, setWebhook } from '../lib/telegramBot.js';
+import { resolveBotUsername, setDefaultMenuButton, setWebhook } from '../lib/telegramBot.js';
 
 export async function setupTelegramBot(): Promise<void> {
   if (!isBotConfigured()) {
     console.log('[bot] TELEGRAM_BOT_TOKEN not set — bot features disabled');
     return;
   }
+
+  await resolveBotUsername();
 
   try {
     await setDefaultMenuButton();

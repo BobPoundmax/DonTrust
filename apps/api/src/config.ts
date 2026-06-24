@@ -6,13 +6,21 @@ export function getEnv(key: string, fallback?: string): string {
   return value;
 }
 
+function normalizeBotUsername(value: string): string {
+  return value.replace(/^@/, '').trim();
+}
+
+let telegramBotUsername = normalizeBotUsername(process.env.TELEGRAM_BOT_USERNAME ?? '');
+
 export const config = {
   port: Number(process.env.PORT ?? 3001),
   nodeEnv: process.env.NODE_ENV ?? 'development',
   databaseUrl: process.env.DATABASE_URL ?? '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
   telegramBotAdminToken: process.env.TELEGRAM_BOT_ADMIN_TOKEN ?? '',
-  telegramBotUsername: (process.env.TELEGRAM_BOT_USERNAME ?? '').replace(/^@/, ''),
+  get telegramBotUsername(): string {
+    return telegramBotUsername;
+  },
   telegramTmaAppShortName: (process.env.TELEGRAM_TMA_APP_SHORT_NAME ?? '').replace(/^\//, ''),
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
@@ -33,8 +41,16 @@ export const config = {
   archiveTopicThreshold: Number(process.env.ARCHIVE_TOPIC_THRESHOLD ?? 900),
 };
 
+export function setTelegramBotUsername(username: string): void {
+  telegramBotUsername = normalizeBotUsername(username);
+}
+
 export function isBotConfigured(): boolean {
   return Boolean(config.telegramBotToken);
+}
+
+export function areInviteLinksEnabled(): boolean {
+  return Boolean(config.telegramBotUsername);
 }
 
 export function isArchiveConfigured(): boolean {

@@ -1,5 +1,5 @@
 import { buildDealStartAppLink } from '@dontrust/shared';
-import { config, isBotConfigured } from '../config.js';
+import { config, isBotConfigured, setTelegramBotUsername } from '../config.js';
 
 const BOT_API = 'https://api.telegram.org/bot';
 
@@ -47,6 +47,30 @@ export async function callBotApi<T>(
 
 export function getTmaWebAppUrl(): string | null {
   return config.telegramTmaUrl || null;
+}
+
+interface TelegramBotUser {
+  username?: string;
+}
+
+/** Resolve bot @username from token when TELEGRAM_BOT_USERNAME env is missing. */
+export async function resolveBotUsername(): Promise<boolean> {
+  if (config.telegramBotUsername) return true;
+  if (!isBotConfigured()) return false;
+
+  try {
+    const me = await callBotApi<TelegramBotUser>('getMe', {});
+    if (!me.username) {
+      console.warn('[bot] getMe returned no username — invite links disabled');
+      return false;
+    }
+    setTelegramBotUsername(me.username);
+    console.log(`[bot] Resolved username from getMe: @${me.username}`);
+    return true;
+  } catch (err) {
+    console.warn('[bot] getMe failed — invite links disabled', err);
+    return false;
+  }
 }
 
 export function buildDealStartAppLinkForConfig(dealId: string): string | null {

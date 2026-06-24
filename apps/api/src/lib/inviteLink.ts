@@ -5,7 +5,7 @@ import {
   type DealDto,
 } from '@dontrust/shared';
 import type { Deal, User } from '@prisma/client';
-import { config } from '../config.js';
+import { areInviteLinksEnabled, config } from '../config.js';
 import { normalizeUsername, toDealDto } from './mappers.js';
 import { prisma } from '../db.js';
 
@@ -28,8 +28,20 @@ export function buildDealInviteLink(dealId: string): string | null {
   );
 }
 
+let inviteLinksWarned = false;
+
+function warnInviteLinksDisabled(): void {
+  if (inviteLinksWarned) return;
+  inviteLinksWarned = true;
+  console.warn('[invite] TELEGRAM_BOT_USERNAME not configured — invite links disabled');
+}
+
 export function buildBotStartLink(dealId: string): string | null {
-  return buildBotInviteLink(config.telegramBotUsername, dealId);
+  const link = buildBotInviteLink(config.telegramBotUsername, dealId);
+  if (!link && !areInviteLinksEnabled()) {
+    warnInviteLinksDisabled();
+  }
+  return link;
 }
 
 async function applyInviteFields(

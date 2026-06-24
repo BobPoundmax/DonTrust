@@ -37,8 +37,10 @@ void ensurePlatformConfig().catch((err) => {
   console.error('[startup] platform config init failed', err);
 });
 
-console.log(`Don Trust API listening on :${config.port} (mock=${config.mockBlockchain})`);
 startGraceCron();
-void setupTelegramBot();
 
-serve({ fetch: app.fetch, port: config.port });
+void (async () => {
+  await setupTelegramBot();
+  console.log(`Don Trust API listening on :${config.port} (mock=${config.mockBlockchain})`);
+  serve({ fetch: app.fetch, port: config.port });
+})();
