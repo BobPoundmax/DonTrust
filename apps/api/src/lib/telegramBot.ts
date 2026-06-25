@@ -1,5 +1,5 @@
 import { buildDealStartAppLink } from '@dontrust/shared';
-import { config, isBotConfigured, setTelegramBotUsername } from '../config.js';
+import { config, isAdminBotConfigured, isBotConfigured, setTelegramBotUsername } from '../config.js';
 
 const BOT_API = 'https://api.telegram.org/bot';
 
@@ -23,17 +23,14 @@ export class TelegramBotError extends Error {
   }
 }
 
-export async function callBotApi<T>(
+async function callTelegramBotApi<T>(
+  token: string,
   method: string,
   body: Record<string, unknown>,
 ): Promise<T> {
-  if (!config.telegramBotToken) {
-    throw new TelegramBotError('TELEGRAM_BOT_TOKEN not configured', method);
-  }
-
-  const res = await fetch(`${BOT_API}${config.telegramBotToken}/${method}`, {
+  const res = await fetch(`${BOT_API}${token}/${method}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify(body),
   });
 
@@ -43,6 +40,28 @@ export async function callBotApi<T>(
   }
 
   return data.result as T;
+}
+
+export async function callBotApi<T>(
+  method: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  if (!config.telegramBotToken) {
+    throw new TelegramBotError('TELEGRAM_BOT_TOKEN not configured', method);
+  }
+
+  return callTelegramBotApi<T>(config.telegramBotToken, method, body);
+}
+
+async function callAdminBotApi<T>(
+  method: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  if (!config.telegramBotAdminToken) {
+    throw new TelegramBotError('TELEGRAM_BOT_ADMIN_TOKEN not configured', method);
+  }
+
+  return callTelegramBotApi<T>(config.telegramBotAdminToken, method, body);
 }
 
 export function getTmaWebAppUrl(): string | null {
@@ -217,12 +236,33 @@ export function botAvailable(): boolean {
   return isBotConfigured();
 }
 
+export async function sendAdminDm(
+  telegramId: string | number,
+  text: string,
+  replyMarkup?: TelegramInlineKeyboard,
+): Promise<void> {
+  const body: Record<string, unknown> = {
+    chat_id: telegramId,
+    text,
+    parse_mode: 'HTML',
+  };
+  if (replyMarkup && replyMarkup.inline_keyboard.length > 0) {
+    body.reply_markup = replyMarkup;
+  }
+  await callAdminBotApi('sendMessage', body);
+}
+
 export async function alertAdminsViaDm(text: string): Promise<void> {
-  if (!botAvailable() || config.adminTelegramIds.length === 0) return;
+  if (config.adminTelegramIds.length === 0) return;
+
+  if (!isAdminBotConfigured()) {
+    console.warn('[bot] TELEGRAM_BOT_ADMIN_TOKEN not set — admin alert skipped');
+    return;
+  }
 
   await Promise.all(
     config.adminTelegramIds.map((id) =>
-      sendDm(id, text).catch((err) => console.error('[bot] admin alert failed', id, err)),
+      sendAdminDm(id, text).catch((err) => console.error('[bot] admin alert failed', id, err)),
     ),
   );
 }

@@ -49,6 +49,10 @@ export function isBotConfigured(): boolean {
   return Boolean(config.telegramBotToken);
 }
 
+export function isAdminBotConfigured(): boolean {
+  return Boolean(config.telegramBotAdminToken);
+}
+
 export function areInviteLinksEnabled(): boolean {
   return Boolean(config.telegramBotUsername);
 }
