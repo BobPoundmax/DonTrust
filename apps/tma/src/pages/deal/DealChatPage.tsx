@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import type { MessageDto } from '@dontrust/shared';
@@ -8,11 +8,55 @@ import { useDeal } from '../../hooks/useDeal';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessChat } from '../../lib/dealRoutes';
 
+function ChatAttachmentImage({
+  token,
+  dealId,
+  messageId,
+  alt,
+}: {
+  token: string;
+  dealId: string;
+  messageId: string;
+  alt: string;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    fetch(api.messageAttachmentUrl(token, dealId, messageId), {
+      headers: api.messageAttachmentHeaders(token),
+    })
+      .then((r) => r.blob())
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => setSrc(null));
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [token, dealId, messageId]);
+
+  if (!src) return <span className="chat-attachment-doc">Loading…</span>;
+  return <img src={src} alt={alt} className="chat-attachment-img" />;
+}
+
+function isSystemMessage(m: MessageDto): boolean {
+  return Boolean(m.body?.startsWith('__system__'));
+}
+
+function displayBody(m: MessageDto): string {
+  if (m.deletedAt) return 'Message deleted';
+  if (m.body?.startsWith('__system__')) return m.body.replace('__system__', '');
+  return m.body ?? '';
+}
+
 export function DealChatPage() {
   const { id } = useParams<{ id: string }>();
   const { token, user } = useAuth();
   const { deal, loading } = useDeal(id);
   const hubPath = `/deals/${id}`;
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useTelegramBackButton(hubPath);
 
@@ -20,6 +64,8 @@ export function DealChatPage() {
   const [chatInput, setChatInput] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
 
   const loadMessages = useCallback(async () => {
     if (!token || !id) return;
@@ -52,6 +98,51 @@ export function DealChatPage() {
     }
   };
 
+  const sendFile = async (file: File) => {
+    if (!token || !id) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      await api.postMessageWithFile(token, id, file, chatInput.trim() || undefined);
+      setChatInput('');
+      await loadMessages();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to upload');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!token || !id || !editingId || !editText.trim()) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      await api.editMessage(token, id, editingId, editText.trim());
+      setEditingId(null);
+      setEditText('');
+      await loadMessages();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to edit');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const removeMessage = async (messageId: string) => {
+    if (!token || !id) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      await api.deleteMessage(token, id, messageId);
+      await loadMessages();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to delete');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="app-shell chat-page">
@@ -78,14 +169,63 @@ export function DealChatPage() {
 
       <div className="chat-box chat-box-full">
         {messages.length === 0 && <p className="timeline-hint">No messages yet.</p>}
-        {messages.map((m) => (
-          <div key={m.id} className={`chat-msg ${m.senderId === user?.id ? 'me' : ''}`}>
-            <div className="chat-meta">
-              @{m.sender?.username ?? 'user'} · {new Date(m.createdAt).toLocaleTimeString()}
+        {messages.map((m) => {
+          const mine = m.senderId === user?.id;
+          const system = isSystemMessage(m);
+          return (
+            <div
+              key={m.id}
+              className={`chat-msg ${mine ? 'me' : ''} ${system ? 'system' : ''}`}
+            >
+              {!system && (
+                <div className="chat-meta">
+                  @{m.sender?.username ?? 'user'} · {new Date(m.createdAt).toLocaleTimeString()}
+                  {m.editedAt && ' · edited'}
+                </div>
+              )}
+              {m.hasAttachment && token && id && !m.deletedAt && (
+                <div className="chat-attachment">
+                  {m.attachmentType === 'photo' ? (
+                    <ChatAttachmentImage
+                      token={token}
+                      dealId={id}
+                      messageId={m.id}
+                      alt={m.attachmentName ?? 'photo'}
+                    />
+                  ) : (
+                    <span className="chat-attachment-doc">📎 {m.attachmentName}</span>
+                  )}
+                </div>
+              )}
+              {editingId === m.id ? (
+                <div className="form-stack">
+                  <Input value={editText} onChange={(e) => setEditText(e.target.value)} />
+                  <Button stretched loading={actionLoading} onClick={() => void saveEdit()}>
+                    Save
+                  </Button>
+                  <Button stretched mode="bezeled" onClick={() => setEditingId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <div>{displayBody(m)}</div>
+              )}
+              {mine && !m.deletedAt && !system && editingId !== m.id && m.body && (
+                <div className="chat-actions">
+                  <button type="button" className="chat-action-btn" onClick={() => {
+                    setEditingId(m.id);
+                    setEditText(m.body ?? '');
+                  }}>
+                    Edit
+                  </button>
+                  <button type="button" className="chat-action-btn" onClick={() => void removeMessage(m.id)}>
+                    Delete
+                  </button>
+                </div>
+              )}
             </div>
-            {m.body}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {error && <p className="error-text">{error}</p>}
@@ -97,6 +237,20 @@ export function DealChatPage() {
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
           />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,.pdf,.zip,.doc,.docx"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void sendFile(file);
+              e.target.value = '';
+            }}
+          />
+          <Button stretched mode="bezeled" onClick={() => fileInputRef.current?.click()}>
+            Attach file
+          </Button>
           <Button stretched loading={actionLoading} onClick={() => void sendMessage()}>
             Send
           </Button>

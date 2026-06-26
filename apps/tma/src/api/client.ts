@@ -15,9 +15,11 @@ async function request<T>(
 ): Promise<T> {
   const { token, ...init } = options;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...(init.headers as Record<string, string>),
   };
+  if (!(init.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${API_URL}${path}`, { ...init, headers });
@@ -97,6 +99,35 @@ export const api = {
       body: JSON.stringify({ body }),
     }),
 
+  postMessageWithFile: (token: string, id: string, file: File, body?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (body?.trim()) form.append('body', body.trim());
+    return request<import('@dontrust/shared').MessageDto>(`/deals/${id}/messages`, {
+      method: 'POST',
+      token,
+      body: form,
+    });
+  },
+
+  editMessage: (token: string, dealId: string, messageId: string, body: string) =>
+    request<import('@dontrust/shared').MessageDto>(`/deals/${dealId}/messages/${messageId}`, {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify({ body }),
+    }),
+
+  deleteMessage: (token: string, dealId: string, messageId: string) =>
+    request<import('@dontrust/shared').MessageDto>(`/deals/${dealId}/messages/${messageId}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  messageAttachmentUrl: (_token: string, dealId: string, messageId: string) =>
+    `${API_URL}/deals/${dealId}/messages/${messageId}/file`,
+
+  messageAttachmentHeaders: (token: string) => ({ Authorization: `Bearer ${token}` as string }),
+
   uploadResult: (token: string, id: string, note: string, url?: string) =>
     request<import('@dontrust/shared').DealDto>(`/deals/${id}/result`, {
       method: 'POST',
@@ -158,6 +189,28 @@ export const api = {
         body: JSON.stringify({ reason }),
       },
     ),
+
+  listDisputeEvidence: (token: string, id: string) =>
+    request<import('@dontrust/shared').DisputeEvidenceDto[]>(`/deals/${id}/dispute/evidence`, {
+      token,
+    }),
+
+  addDisputeEvidenceLink: (token: string, id: string, url: string, name?: string) =>
+    request<import('@dontrust/shared').DisputeEvidenceDto>(`/deals/${id}/dispute/evidence`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ type: 'link', url, name }),
+    }),
+
+  addDisputeEvidenceFile: (token: string, id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<import('@dontrust/shared').DisputeEvidenceDto>(`/deals/${id}/dispute/evidence`, {
+      method: 'POST',
+      token,
+      body: form,
+    });
+  },
 
   listInvites: (token: string) =>
     request<import('@dontrust/shared').DealDto[]>('/invites', { token }),

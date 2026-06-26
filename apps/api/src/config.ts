@@ -39,6 +39,12 @@ export const config = {
     .map((s) => s.trim())
     .filter(Boolean),
   archiveTopicThreshold: Number(process.env.ARCHIVE_TOPIC_THRESHOLD ?? 900),
+  archiveRetentionDays: Number(process.env.ARCHIVE_RETENTION_DAYS ?? 30),
+  maxAttachmentBytes: Number(process.env.MAX_ATTACHMENT_BYTES ?? 20 * 1024 * 1024),
+  openAiApiKey: process.env.OPENAI_API_KEY ?? '',
+  mockAiDelayMs: Number(process.env.MOCK_AI_DELAY_MS ?? 2000),
+  summaryIntervalMs: Number(process.env.SUMMARY_INTERVAL_MS ?? 3_600_000),
+  summaryMessageThreshold: Number(process.env.SUMMARY_MESSAGE_THRESHOLD ?? 50),
 };
 
 export function setTelegramBotUsername(username: string): void {
@@ -59,6 +65,10 @@ export function areInviteLinksEnabled(): boolean {
 
 export function isArchiveConfigured(): boolean {
   return config.archiveForumListIds.length > 0 && isBotConfigured();
+}
+
+export function isOpenAiConfigured(): boolean {
+  return Boolean(config.openAiApiKey);
 }
 
 export function isAdminTelegramId(telegramId: string): boolean {

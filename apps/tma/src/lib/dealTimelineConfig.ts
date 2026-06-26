@@ -137,6 +137,16 @@ const BRANCH_STEPS: TimelineStepDef[] = [
     reached: (d) => d.status === DealStatus.GRACE_PERIOD || d.status === DealStatus.COMPLETED,
     isCurrent: (d) => d.status === DealStatus.GRACE_PERIOD,
   },
+  {
+    key: 'dispute',
+    label: 'Dispute',
+    variant: 'branch',
+    warning: true,
+    insertBefore: 'paid',
+    showWhen: (d) => d.status === DealStatus.DISPUTED,
+    reached: (d) => d.status === DealStatus.DISPUTED || d.status === DealStatus.COMPLETED,
+    isCurrent: (d) => d.status === DealStatus.DISPUTED,
+  },
 ];
 
 function resolveLabel(label: string | ((deal: DealDto) => string), deal: DealDto): string {

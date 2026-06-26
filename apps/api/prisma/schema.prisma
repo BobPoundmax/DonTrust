@@ -39,13 +39,18 @@ model Deal {
   executorId       String?  @map("executor_id")
   resultNote       String?  @map("result_note")
   resultUrl        String?  @map("result_url")
-  graceStartedAt        DateTime? @map("grace_started_at")
-  archiveForumChatId    String?   @map("archive_forum_chat_id")
-  archiveThreadId       Int?      @map("archive_thread_id")
-  archiveTopicCreatedAt DateTime? @map("archive_topic_created_at")
-  closedAt              DateTime? @map("closed_at")
-  createdAt             DateTime  @default(now()) @map("created_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
+  graceStartedAt           DateTime? @map("grace_started_at")
+  archiveForumChatId       String?   @map("archive_forum_chat_id")
+  archiveThreadId          Int?      @map("archive_thread_id")
+  archiveTopicCreatedAt    DateTime? @map("archive_topic_created_at")
+  closedAt                 DateTime? @map("closed_at")
+  lastSummaryAt            DateTime? @map("last_summary_at")
+  messagesSinceSummary     Int       @default(0) @map("messages_since_summary")
+  deadlineReminderSentAt   DateTime? @map("deadline_reminder_sent_at")
+  graceReminder3SentAt     DateTime? @map("grace_reminder_3_sent_at")
+  graceReminder1SentAt     DateTime? @map("grace_reminder_1_sent_at")
+  createdAt                DateTime  @default(now()) @map("created_at")
+  updatedAt                DateTime  @updatedAt @map("updated_at")
 
   customer         User     @relation("CustomerDeals", fields: [customerId], references: [id])
   executor         User?    @relation("ExecutorDeals", fields: [executorId], references: [id])
@@ -60,11 +65,17 @@ model Deal {
 }
 
 model Message {
-  id        String   @id @default(cuid())
-  dealId    String   @map("deal_id")
-  senderId  String   @map("sender_id")
-  body      String
-  createdAt DateTime @default(now()) @map("created_at")
+  id                 String    @id @default(cuid())
+  dealId             String    @map("deal_id")
+  senderId           String    @map("sender_id")
+  body               String?
+  attachmentType     String?   @map("attachment_type")
+  attachmentName     String?   @map("attachment_name")
+  attachmentMimeType String?   @map("attachment_mime_type")
+  telegramFileId     String?   @map("telegram_file_id")
+  editedAt           DateTime? @map("edited_at")
+  deletedAt          DateTime? @map("deleted_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
 
   deal   Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
   sender User @relation(fields: [senderId], references: [id])
@@ -111,9 +122,26 @@ model Dispute {
   resolvedAt         DateTime? @map("resolved_at")
   createdAt          DateTime  @default(now()) @map("created_at")
 
-  deal      Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  initiator User @relation("DisputeInitiator", fields: [initiatorId], references: [id])
+  deal      Deal              @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  initiator User              @relation("DisputeInitiator", fields: [initiatorId], references: [id])
+  evidence  DisputeEvidence[]
 
   @@index([status])
   @@map("disputes")
+}
+
+model DisputeEvidence {
+  id             String   @id @default(cuid())
+  disputeId      String   @map("dispute_id")
+  uploadedById   String   @map("uploaded_by_id")
+  type           String
+  url            String?
+  name           String?
+  telegramFileId String?  @map("telegram_file_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId])
+  @@map("dispute_evidence")
 }

@@ -3,7 +3,9 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { config } from './config.js';
+import { startArchiveRetentionCron } from './cron/archiveRetention.js';
 import { startGraceCron } from './cron/grace.js';
+import { startLazySummaryCron, startNotificationCron } from './cron/notifications.js';
 import { setupTelegramBot } from './lib/botStartup.js';
 import { adminRoutes } from './routes/admin.js';
 import { apiRoutes } from './routes/api.js';
@@ -17,7 +19,7 @@ app.use(
   cors({
     origin: config.corsOrigin.split(',').map((s) => s.trim()),
     allowHeaders: ['Content-Type', 'Authorization'],
-    allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   }),
 );
 
@@ -38,6 +40,9 @@ void ensurePlatformConfig().catch((err) => {
 });
 
 startGraceCron();
+startNotificationCron();
+startLazySummaryCron();
+startArchiveRetentionCron();
 
 void (async () => {
   await setupTelegramBot();

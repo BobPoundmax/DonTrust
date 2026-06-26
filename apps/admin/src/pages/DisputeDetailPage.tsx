@@ -57,7 +57,7 @@ export function DisputeDetailPage() {
     );
   }
 
-  const { deal, dispute, messages, transactions } = detail;
+  const { deal, dispute, messages, transactions, evidence } = detail;
 
   return (
     <div className="shell">
@@ -95,6 +95,25 @@ export function DisputeDetailPage() {
         </div>
       )}
 
+      {evidence.length > 0 && (
+        <div className="card">
+          <strong>Evidence</strong>
+          <ul>
+            {evidence.map((e) => (
+              <li key={e.id}>
+                {e.type === 'link' && e.url ? (
+                  <a href={e.url} target="_blank" rel="noreferrer">
+                    {e.name ?? e.url}
+                  </a>
+                ) : (
+                  <span>{e.name ?? 'File attachment'}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="card">
         <strong>Chat</strong>
         {messages.length === 0 ? (
@@ -104,7 +123,7 @@ export function DisputeDetailPage() {
             {messages.map((m) => (
               <li key={m.id}>
                 <span className="muted">{m.sender?.username ?? m.senderId}</span>
-                <p>{m.body}</p>
+                <p>{m.deletedAt ? '[deleted]' : (m.body ?? (m.attachmentName ? `[${m.attachmentName}]` : '…'))}</p>
               </li>
             ))}
           </ul>

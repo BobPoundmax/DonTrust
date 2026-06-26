@@ -6,22 +6,29 @@ import {
   isAdminTelegramId,
   isArchiveConfigured,
   isBotConfigured,
+  isOpenAiConfigured,
 } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
 import { enrichDealDto } from '../lib/inviteLink.js';
 import { toUserDto } from '../lib/mappers.js';
 import { authMiddleware, type AuthVariables } from '../middleware/auth.js';
+import { verifyArchiveForums } from '../services/archive.js';
 import {
   acceptAiDisputeResolution,
   acceptDeal,
+  addDisputeEvidence,
   appealDispute,
   cancelDeal,
   createDeal,
+  deleteMessage,
+  editMessage,
   executorAgreeRenegotiation,
   getDealForUser,
   getDispute,
+  getMessageAttachment,
   listDealsForUser,
+  listDisputeEvidence,
   listHistory,
   listInvites,
   listMessages,
@@ -31,6 +38,7 @@ import {
   mockResolveDispute,
   openDispute,
   postMessage,
+  postMessageWithAttachment,
   processAcceptance,
   updateWallet,
   uploadResult,
@@ -45,17 +53,21 @@ import type {
 
 const app = new Hono<{ Variables: AuthVariables }>();
 
-app.get('/health', (c) =>
-  c.json({
+app.get('/health', async (c) => {
+  const archiveForums = isArchiveConfigured() ? await verifyArchiveForums() : [];
+  return c.json({
     ok: true,
     mockBlockchain: config.mockBlockchain,
     inviteLinksEnabled: areInviteLinksEnabled(),
     botConfigured: isBotConfigured(),
     archiveConfigured: isArchiveConfigured(),
+    archiveForumsVerified: archiveForums.every((f) => f.ok),
+    archiveForums,
+    openAiConfigured: isOpenAiConfigured(),
     webhookConfigured: Boolean(config.telegramWebhookBaseUrl),
     tmaUrlConfigured: Boolean(config.telegramTmaUrl),
-  }),
-);
+  });
+});
 
 app.post('/auth/telegram', async (c) => {
   const body = await c.req.json<{ initData: string }>();
@@ -163,9 +175,66 @@ app.get('/deals/:id/messages', async (c) => {
 });
 
 app.post('/deals/:id/messages', async (c) => {
+  const contentType = c.req.header('content-type') ?? '';
+  if (contentType.includes('multipart/form-data')) {
+    const form = await c.req.parseBody();
+    const file = form.file;
+    const bodyField = form.body;
+    const bodyText = typeof bodyField === 'string' ? bodyField : undefined;
+
+    if (file instanceof File) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const message = await postMessageWithAttachment(
+        c.req.param('id'),
+        c.get('userId'),
+        {
+          buffer,
+          name: file.name || 'upload',
+          mimeType: file.type || 'application/octet-stream',
+        },
+        bodyText,
+      );
+      return c.json(message, 201);
+    }
+  }
+
   const body = await c.req.json<{ body: string }>();
   const message = await postMessage(c.req.param('id'), c.get('userId'), body.body);
   return c.json(message, 201);
+});
+
+app.patch('/deals/:id/messages/:messageId', async (c) => {
+  const body = await c.req.json<{ body: string }>();
+  const message = await editMessage(
+    c.req.param('id'),
+    c.req.param('messageId'),
+    c.get('userId'),
+    body.body,
+  );
+  return c.json(message);
+});
+
+app.delete('/deals/:id/messages/:messageId', async (c) => {
+  const message = await deleteMessage(
+    c.req.param('id'),
+    c.req.param('messageId'),
+    c.get('userId'),
+  );
+  return c.json(message);
+});
+
+app.get('/deals/:id/messages/:messageId/file', async (c) => {
+  const { buffer, mimeType, name } = await getMessageAttachment(
+    c.req.param('id'),
+    c.req.param('messageId'),
+    c.get('userId'),
+  );
+  return new Response(new Uint8Array(buffer), {
+    headers: {
+      'Content-Type': mimeType,
+      'Content-Disposition': `inline; filename="${encodeURIComponent(name)}"`,
+    },
+  });
 });
 
 app.post('/deals/:id/result', async (c) => {
@@ -210,6 +279,37 @@ app.post('/deals/:id/dispute/appeal', async (c) => {
   const body = await c.req.json<AppealDisputeRequest>();
   const result = await appealDispute(c.req.param('id'), c.get('userId'), body.reason);
   return c.json(result);
+});
+
+app.get('/deals/:id/dispute/evidence', async (c) => {
+  const evidence = await listDisputeEvidence(c.req.param('id'), c.get('userId'));
+  return c.json(evidence);
+});
+
+app.post('/deals/:id/dispute/evidence', async (c) => {
+  const contentType = c.req.header('content-type') ?? '';
+  if (contentType.includes('multipart/form-data')) {
+    const form = await c.req.parseBody();
+    const file = form.file;
+    if (file instanceof File) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const item = await addDisputeEvidence(
+        c.req.param('id'),
+        c.get('userId'),
+        { type: 'file' },
+        {
+          buffer,
+          name: file.name || 'evidence',
+          mimeType: file.type || 'application/octet-stream',
+        },
+      );
+      return c.json(item, 201);
+    }
+  }
+
+  const body = await c.req.json<{ type: 'link'; url: string; name?: string }>();
+  const item = await addDisputeEvidence(c.req.param('id'), c.get('userId'), body);
+  return c.json(item, 201);
 });
 
 app.get('/deals/:id/transactions', async (c) => {

@@ -576,3 +576,46 @@ body {
 .section-body .timeline-hint {
   margin: 0;
 }
+
+.chat-msg.system {
+  background: var(--dontrust-secondary-bg);
+  border-left: 3px solid var(--dontrust-accent);
+  font-size: 13px;
+}
+
+.chat-attachment {
+  margin: 6px 0;
+}
+
+.chat-attachment-img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.chat-attachment-doc {
+  font-size: 13px;
+}
+
+.chat-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.chat-action-btn {
+  background: none;
+  border: none;
+  color: var(--dontrust-primary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.evidence-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.evidence-list a {
+  color: var(--dontrust-primary);
+}

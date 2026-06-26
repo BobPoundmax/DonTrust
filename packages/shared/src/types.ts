@@ -81,9 +81,34 @@ export interface MessageDto {
   id: string;
   dealId: string;
   senderId: string;
-  body: string;
+  body: string | null;
+  attachmentType: MessageAttachmentType | null;
+  attachmentName: string | null;
+  attachmentMimeType: string | null;
+  hasAttachment: boolean;
+  editedAt: string | null;
+  deletedAt: string | null;
   createdAt: string;
   sender?: UserDto;
+}
+
+export const MessageAttachmentType = {
+  PHOTO: 'photo',
+  DOCUMENT: 'document',
+} as const;
+
+export type MessageAttachmentType =
+  (typeof MessageAttachmentType)[keyof typeof MessageAttachmentType];
+
+export interface DisputeEvidenceDto {
+  id: string;
+  disputeId: string;
+  uploadedById: string;
+  type: 'file' | 'link';
+  url: string | null;
+  name: string | null;
+  hasFile: boolean;
+  createdAt: string;
 }
 
 export interface DisputeDto {
@@ -124,6 +149,7 @@ export interface AdminDisputeDetailDto {
   dispute: DisputeDto;
   messages: MessageDto[];
   transactions: MockTransactionDto[];
+  evidence: DisputeEvidenceDto[];
 }
 
 export interface AdminResolveDisputeRequest {
@@ -163,6 +189,12 @@ export interface AcceptanceRequest {
 export interface OpenDisputeRequest {
   sliderPercent: number;
   reason?: string;
+}
+
+export interface AddDisputeEvidenceRequest {
+  type: 'file' | 'link';
+  url?: string;
+  name?: string;
 }
 
 export interface MockTransactionDto {

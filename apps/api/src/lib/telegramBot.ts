@@ -232,6 +232,129 @@ export async function deleteForumTopic(chatId: string, threadId: number): Promis
   });
 }
 
+async function callBotApiMultipart<T>(
+  method: string,
+  fields: Record<string, string | number>,
+  fileField: string,
+  fileName: string,
+  fileBuffer: Buffer,
+  mimeType: string,
+): Promise<T> {
+  if (!config.telegramBotToken) {
+    throw new TelegramBotError('TELEGRAM_BOT_TOKEN not configured', method);
+  }
+
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    form.append(key, String(value));
+  }
+  form.append(fileField, new Blob([new Uint8Array(fileBuffer)], { type: mimeType }), fileName);
+
+  const res = await fetch(`${BOT_API}${config.telegramBotToken}/${method}`, {
+    method: 'POST',
+    body: form,
+  });
+
+  const data = (await res.json()) as TelegramApiResponse<T>;
+  if (!data.ok) {
+    throw new TelegramBotError(data.description ?? `Bot API ${method} failed`, method);
+  }
+
+  return data.result as T;
+}
+
+interface TelegramMessageResult {
+  message_id: number;
+  document?: { file_id: string; file_name?: string };
+  photo?: Array<{ file_id: string }>;
+}
+
+export async function sendPhotoToTopic(
+  chatId: string,
+  threadId: number,
+  fileBuffer: Buffer,
+  fileName: string,
+  mimeType: string,
+  caption?: string,
+): Promise<string> {
+  const result = await callBotApiMultipart<TelegramMessageResult>(
+    'sendPhoto',
+    {
+      chat_id: chatId,
+      message_thread_id: threadId,
+      ...(caption ? { caption } : {}),
+    },
+    'photo',
+    fileName,
+    fileBuffer,
+    mimeType,
+  );
+  const photo = result.photo?.[result.photo.length - 1];
+  if (!photo?.file_id) {
+    throw new TelegramBotError('sendPhoto returned no file_id', 'sendPhoto');
+  }
+  return photo.file_id;
+}
+
+export async function sendDocumentToTopic(
+  chatId: string,
+  threadId: number,
+  fileBuffer: Buffer,
+  fileName: string,
+  mimeType: string,
+  caption?: string,
+): Promise<string> {
+  const result = await callBotApiMultipart<TelegramMessageResult>(
+    'sendDocument',
+    {
+      chat_id: chatId,
+      message_thread_id: threadId,
+      ...(caption ? { caption } : {}),
+    },
+    'document',
+    fileName,
+    fileBuffer,
+    mimeType,
+  );
+  const fileId = result.document?.file_id;
+  if (!fileId) {
+    throw new TelegramBotError('sendDocument returned no file_id', 'sendDocument');
+  }
+  return fileId;
+}
+
+interface TelegramFile {
+  file_id: string;
+  file_path?: string;
+}
+
+export async function getTelegramFile(fileId: string): Promise<TelegramFile> {
+  return callBotApi<TelegramFile>('getFile', { file_id: fileId });
+}
+
+export async function downloadTelegramFile(filePath: string): Promise<Buffer> {
+  if (!config.telegramBotToken) {
+    throw new TelegramBotError('TELEGRAM_BOT_TOKEN not configured', 'getFile');
+  }
+  const url = `https://api.telegram.org/file/bot${config.telegramBotToken}/${filePath}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new TelegramBotError(`Failed to download file: ${res.status}`, 'getFile');
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+interface TelegramChatInfo {
+  id: number;
+  title?: string;
+  type: string;
+  is_forum?: boolean;
+}
+
+export async function getChatInfo(chatId: string): Promise<TelegramChatInfo> {
+  return callBotApi<TelegramChatInfo>('getChat', { chat_id: chatId });
+}
+
 export function botAvailable(): boolean {
   return isBotConfigured();
 }

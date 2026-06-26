@@ -19,12 +19,26 @@ import {
   normalizeUsername,
   toDealDto,
   toDisputeDto,
+  toDisputeEvidenceDto,
   toMessageDto,
   toMockTxDto,
 } from '../lib/mappers.js';
 import { enrichDealDto, enrichDealDtos } from '../lib/inviteLink.js';
-import { ensureArchiveTopic, mirrorMessageToArchive } from './archive.js';
-import { notifyDealInvite, notifyNewChatMessage } from './notifications.js';
+import {
+  ensureArchiveTopic,
+  mirrorAuditToArchive,
+  mirrorMessageToArchive,
+} from './archive.js';
+import {
+  notifyAiResolved,
+  notifyAutoRelease,
+  notifyDealInvite,
+  notifyDisputeAppealed,
+  notifyDisputeOpened,
+  notifyNewChatMessage,
+} from './notifications.js';
+import { runMessageModeration } from './moderator.js';
+import { downloadTelegramFile, getTelegramFile, sendDocumentToTopic, sendPhotoToTopic } from '../lib/telegramBot.js';
 
 const OPEN_STATUSES: DealStatus[] = [
   DealStatus.AWAITING_CUSTOMER_DEPOSIT,
@@ -36,6 +50,27 @@ const OPEN_STATUSES: DealStatus[] = [
   DealStatus.GRACE_PERIOD,
   DealStatus.DISPUTED,
 ];
+
+const CHAT_STATUSES: DealStatus[] = [
+  DealStatus.ACTIVE,
+  DealStatus.AWAITING_ACCEPTANCE,
+  DealStatus.RENEGOTIATION,
+  DealStatus.GRACE_PERIOD,
+  DealStatus.DISPUTED,
+];
+
+function assertChatAvailable(status: string) {
+  if (!CHAT_STATUSES.includes(status as DealStatus)) {
+    throw new HTTPException(400, { message: 'Chat is not available for this deal status' });
+  }
+}
+
+async function incrementSummaryCounter(dealId: string) {
+  await prisma.deal.update({
+    where: { id: dealId },
+    data: { messagesSinceSummary: { increment: 1 } },
+  });
+}
 
 function closedAtNow() {
   return { closedAt: new Date() };
@@ -303,15 +338,7 @@ export async function cancelDeal(dealId: string, userId: string) {
 
 export async function listMessages(dealId: string, userId: string) {
   const deal = await getDealForUser(dealId, userId);
-  if (
-    deal.status !== DealStatus.ACTIVE &&
-    deal.status !== DealStatus.AWAITING_ACCEPTANCE &&
-    deal.status !== DealStatus.RENEGOTIATION &&
-    deal.status !== DealStatus.GRACE_PERIOD &&
-    deal.status !== DealStatus.DISPUTED
-  ) {
-    throw new HTTPException(400, { message: 'Chat is not available for this deal status' });
-  }
+  assertChatAvailable(deal.status);
 
   const messages = await prisma.message.findMany({
     where: { dealId },
@@ -323,15 +350,7 @@ export async function listMessages(dealId: string, userId: string) {
 
 export async function postMessage(dealId: string, userId: string, body: string) {
   const deal = await getDealForUser(dealId, userId);
-  if (
-    deal.status !== DealStatus.ACTIVE &&
-    deal.status !== DealStatus.AWAITING_ACCEPTANCE &&
-    deal.status !== DealStatus.RENEGOTIATION &&
-    deal.status !== DealStatus.GRACE_PERIOD &&
-    deal.status !== DealStatus.DISPUTED
-  ) {
-    throw new HTTPException(400, { message: 'Chat is not available' });
-  }
+  assertChatAvailable(deal.status);
 
   const trimmed = body.trim();
   if (!trimmed) throw new HTTPException(400, { message: 'Message body required' });
@@ -341,14 +360,181 @@ export async function postMessage(dealId: string, userId: string, body: string) 
     include: { sender: true },
   });
 
+  void incrementSummaryCounter(dealId);
   void mirrorMessageToArchive(deal, message, message.sender).catch((err) =>
     console.error('[archive] mirror', err),
   );
   void notifyNewChatMessage(deal, userId, trimmed).catch((err) =>
     console.error('[notify] chat', err),
   );
+  void runMessageModeration(deal, message, message.sender).catch((err) =>
+    console.error('[moderator]', err),
+  );
 
   return toMessageDto(message);
+}
+
+export async function postMessageWithAttachment(
+  dealId: string,
+  userId: string,
+  file: { buffer: Buffer; name: string; mimeType: string },
+  body?: string,
+) {
+  const deal = await getDealForUser(dealId, userId);
+  assertChatAvailable(deal.status);
+
+  if (file.buffer.length > config.maxAttachmentBytes) {
+    throw new HTTPException(400, {
+      message: `File too large (max ${Math.round(config.maxAttachmentBytes / 1024 / 1024)} MB)`,
+    });
+  }
+
+  await ensureArchiveTopic(dealId);
+  const refreshed = await prisma.deal.findUniqueOrThrow({ where: { id: dealId } });
+  if (!refreshed.archiveForumChatId || refreshed.archiveThreadId == null) {
+    throw new HTTPException(503, {
+      message: 'File uploads require archive forum (ARCHIVE_FORUM_LIST_IDS)',
+    });
+  }
+
+  const isPhoto = file.mimeType.startsWith('image/');
+  const attachmentType = isPhoto ? 'photo' : 'document';
+  const caption = body?.trim() || undefined;
+
+  let telegramFileId: string;
+  if (isPhoto) {
+    telegramFileId = await sendPhotoToTopic(
+      refreshed.archiveForumChatId,
+      refreshed.archiveThreadId,
+      file.buffer,
+      file.name,
+      file.mimeType,
+      caption,
+    );
+  } else {
+    telegramFileId = await sendDocumentToTopic(
+      refreshed.archiveForumChatId,
+      refreshed.archiveThreadId,
+      file.buffer,
+      file.name,
+      file.mimeType,
+      caption,
+    );
+  }
+
+  const message = await prisma.message.create({
+    data: {
+      dealId,
+      senderId: userId,
+      body: caption ?? null,
+      attachmentType,
+      attachmentName: file.name,
+      attachmentMimeType: file.mimeType,
+      telegramFileId,
+    },
+    include: { sender: true },
+  });
+
+  void incrementSummaryCounter(dealId);
+  const preview = caption || `[${attachmentType}: ${file.name}]`;
+  void notifyNewChatMessage(deal, userId, preview).catch((err) =>
+    console.error('[notify] chat', err),
+  );
+  if (caption) {
+    void runMessageModeration(deal, message, message.sender).catch((err) =>
+      console.error('[moderator]', err),
+    );
+  }
+
+  return toMessageDto(message);
+}
+
+export async function editMessage(
+  dealId: string,
+  messageId: string,
+  userId: string,
+  body: string,
+) {
+  const deal = await getDealForUser(dealId, userId);
+  assertChatAvailable(deal.status);
+
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, dealId },
+    include: { sender: true },
+  });
+  if (!message) throw new HTTPException(404, { message: 'Message not found' });
+  if (message.senderId !== userId) {
+    throw new HTTPException(403, { message: 'Only sender can edit' });
+  }
+  if (message.deletedAt) {
+    throw new HTTPException(400, { message: 'Message is deleted' });
+  }
+
+  const trimmed = body.trim();
+  if (!trimmed) throw new HTTPException(400, { message: 'Message body required' });
+
+  const updated = await prisma.message.update({
+    where: { id: messageId },
+    data: { body: trimmed, editedAt: new Date() },
+    include: { sender: true },
+  });
+
+  void mirrorAuditToArchive(deal, 'edit', updated.sender, updated.editedAt!);
+  return toMessageDto(updated);
+}
+
+export async function deleteMessage(dealId: string, messageId: string, userId: string) {
+  const deal = await getDealForUser(dealId, userId);
+  assertChatAvailable(deal.status);
+
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, dealId },
+    include: { sender: true },
+  });
+  if (!message) throw new HTTPException(404, { message: 'Message not found' });
+  if (message.senderId !== userId) {
+    throw new HTTPException(403, { message: 'Only sender can delete' });
+  }
+  if (message.deletedAt) {
+    throw new HTTPException(400, { message: 'Message already deleted' });
+  }
+
+  const deletedAt = new Date();
+  const updated = await prisma.message.update({
+    where: { id: messageId },
+    data: { deletedAt, body: null },
+    include: { sender: true },
+  });
+
+  void mirrorAuditToArchive(deal, 'delete', updated.sender, deletedAt);
+  return toMessageDto(updated);
+}
+
+export async function getMessageAttachment(
+  dealId: string,
+  messageId: string,
+  userId: string,
+): Promise<{ buffer: Buffer; mimeType: string; name: string }> {
+  await getDealForUser(dealId, userId);
+
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, dealId, deletedAt: null },
+  });
+  if (!message?.telegramFileId) {
+    throw new HTTPException(404, { message: 'Attachment not found' });
+  }
+
+  const file = await getTelegramFile(message.telegramFileId);
+  if (!file.file_path) {
+    throw new HTTPException(404, { message: 'File not available' });
+  }
+
+  const buffer = await downloadTelegramFile(file.file_path);
+  return {
+    buffer,
+    mimeType: message.attachmentMimeType ?? 'application/octet-stream',
+    name: message.attachmentName ?? 'file',
+  };
 }
 
 export async function uploadResult(
@@ -534,7 +720,57 @@ export async function openDispute(
     });
   });
 
+  void notifyDisputeOpened(updated).catch((err) => console.error('[notify] dispute', err));
+  scheduleAutoMockResolve(deal.id);
+
   return toDealDto(updated);
+}
+
+function scheduleAutoMockResolve(dealId: string): void {
+  setTimeout(() => {
+    void autoMockResolveDispute(dealId).catch((err) =>
+      console.error('[dispute] auto mock resolve', dealId, err),
+    );
+  }, config.mockAiDelayMs);
+}
+
+async function buildMockAiResult(sliderPercent: number): Promise<MockAiResult> {
+  return {
+    unanimous: true,
+    refundPercent: sliderPercent,
+    summary: `Mock AI unanimous decision: ${sliderPercent}% refund to customer.`,
+    arbiters: [
+      { name: 'Gastón', refundPercent: sliderPercent },
+      { name: 'Germán', refundPercent: sliderPercent },
+      { name: 'Clemón', refundPercent: sliderPercent },
+    ],
+  };
+}
+
+async function autoMockResolveDispute(dealId: string) {
+  const deal = await prisma.deal.findUnique({
+    where: { id: dealId },
+    include: { customer: true, executor: true },
+  });
+  if (!deal || deal.status !== DealStatus.DISPUTED) return;
+
+  const dispute = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!dispute || dispute.status !== DisputeStatus.AI_PENDING || dispute.mockAiResult) return;
+
+  const mockResult = await buildMockAiResult(dispute.sliderPercent);
+  await new Promise((r) => setTimeout(r, config.mockAiDelayMs));
+
+  const fresh = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!fresh || fresh.status !== DisputeStatus.AI_PENDING || fresh.mockAiResult) return;
+
+  await prisma.dispute.update({
+    where: { dealId },
+    data: { mockAiResult: mockResult as unknown as Prisma.InputJsonValue },
+  });
+
+  void notifyAiResolved(deal, mockResult.summary).catch((err) =>
+    console.error('[notify] ai resolved', err),
+  );
 }
 
 export async function mockResolveDispute(dealId: string, userId: string) {
@@ -549,24 +785,21 @@ export async function mockResolveDispute(dealId: string, userId: string) {
     throw new HTTPException(400, { message: 'Dispute is not awaiting AI resolution' });
   }
 
-  const refundPercent = dispute.sliderPercent;
-  const mockResult: MockAiResult = {
-    unanimous: true,
-    refundPercent,
-    summary: `Mock AI unanimous decision: ${refundPercent}% refund to customer.`,
-    arbiters: [
-      { name: 'Gastón', refundPercent },
-      { name: 'Germán', refundPercent },
-      { name: 'Clemón', refundPercent },
-    ],
-  };
-
-  await new Promise((r) => setTimeout(r, 2000));
+  const mockResult = await buildMockAiResult(dispute.sliderPercent);
+  await new Promise((r) => setTimeout(r, config.mockAiDelayMs));
 
   const updatedDispute = await prisma.dispute.update({
     where: { dealId: deal.id },
     data: { mockAiResult: mockResult as unknown as Prisma.InputJsonValue },
   });
+
+  const fullDeal = await prisma.deal.findUniqueOrThrow({
+    where: { id: deal.id },
+    include: { customer: true, executor: true },
+  });
+  void notifyAiResolved(fullDeal, mockResult.summary).catch((err) =>
+    console.error('[notify] ai resolved', err),
+  );
 
   return {
     deal: toDealDto(deal),
@@ -638,6 +871,7 @@ export async function appealDispute(
   });
 
   const finalDispute = await prisma.dispute.findUniqueOrThrow({ where: { dealId } });
+  void notifyDisputeAppealed(updated).catch((err) => console.error('[notify] appeal', err));
   return { deal: toDealDto(updated), dispute: toDisputeDto(finalDispute) };
 }
 
@@ -682,7 +916,7 @@ export async function processGracePeriodTransitions() {
       status: DealStatus.GRACE_PERIOD,
       graceStartedAt: { lte: graceCutoff },
     },
-    include: { executor: true },
+    include: { executor: true, customer: true },
   });
 
   for (const deal of graceDeals) {
@@ -706,6 +940,7 @@ export async function processGracePeriodTransitions() {
         },
       });
     });
+    void notifyAutoRelease(deal).catch((err) => console.error('[notify] auto-release', err));
   }
 
   return { graceStarted: deals.length, autoReleased: graceDeals.length };
@@ -718,4 +953,90 @@ export async function listMockTransactions(dealId: string, userId: string) {
     orderBy: { createdAt: 'desc' },
   });
   return txs.map(toMockTxDto);
+}
+
+export async function listDisputeEvidence(dealId: string, userId: string) {
+  await getDealForUser(dealId, userId);
+  const dispute = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!dispute) throw new HTTPException(404, { message: 'Dispute not found' });
+
+  const evidence = await prisma.disputeEvidence.findMany({
+    where: { disputeId: dispute.id },
+    orderBy: { createdAt: 'asc' },
+  });
+  return evidence.map(toDisputeEvidenceDto);
+}
+
+export async function addDisputeEvidence(
+  dealId: string,
+  userId: string,
+  data: { type: 'file' | 'link'; url?: string; name?: string },
+  file?: { buffer: Buffer; name: string; mimeType: string },
+) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.status !== DealStatus.DISPUTED) {
+    throw new HTTPException(400, { message: 'Deal is not disputed' });
+  }
+
+  const dispute = await prisma.dispute.findUnique({ where: { dealId } });
+  if (!dispute) throw new HTTPException(404, { message: 'Dispute not found' });
+
+  if (data.type === 'link') {
+    if (!data.url?.trim()) {
+      throw new HTTPException(400, { message: 'URL required for link evidence' });
+    }
+    const item = await prisma.disputeEvidence.create({
+      data: {
+        disputeId: dispute.id,
+        uploadedById: userId,
+        type: 'link',
+        url: data.url.trim(),
+        name: data.name?.trim() || data.url.trim(),
+      },
+    });
+    return toDisputeEvidenceDto(item);
+  }
+
+  if (!file) {
+    throw new HTTPException(400, { message: 'File required' });
+  }
+  if (file.buffer.length > config.maxAttachmentBytes) {
+    throw new HTTPException(400, { message: 'File too large' });
+  }
+
+  await ensureArchiveTopic(dealId);
+  const refreshed = await prisma.deal.findUniqueOrThrow({ where: { id: dealId } });
+  if (!refreshed.archiveForumChatId || refreshed.archiveThreadId == null) {
+    throw new HTTPException(503, { message: 'Archive forum required for file evidence' });
+  }
+
+  const isPhoto = file.mimeType.startsWith('image/');
+  const telegramFileId = isPhoto
+    ? await sendPhotoToTopic(
+        refreshed.archiveForumChatId,
+        refreshed.archiveThreadId,
+        file.buffer,
+        file.name,
+        file.mimeType,
+        `Evidence: ${file.name}`,
+      )
+    : await sendDocumentToTopic(
+        refreshed.archiveForumChatId,
+        refreshed.archiveThreadId,
+        file.buffer,
+        file.name,
+        file.mimeType,
+        `Evidence: ${file.name}`,
+      );
+
+  const item = await prisma.disputeEvidence.create({
+    data: {
+      disputeId: dispute.id,
+      uploadedById: userId,
+      type: 'file',
+      name: file.name,
+      telegramFileId,
+    },
+  });
+  return toDisputeEvidenceDto(item);
 }

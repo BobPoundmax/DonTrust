@@ -44,12 +44,20 @@ GET https://dontrust-api.onrender.com/health
   "inviteLinksEnabled": true,
   "botConfigured": true,
   "archiveConfigured": false,
+  "archiveForumsVerified": false,
+  "archiveForums": [],
+  "openAiConfigured": false,
   "webhookConfigured": true,
   "tmaUrlConfigured": true
 }
 ```
 
-When `archiveConfigured` is `false`, archive topic mirror is skipped; TMA chat and bot DM still work.
+When `archiveConfigured` is `false`, archive topic mirror and file uploads are skipped; TMA text chat and bot DM still work.
+
+After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
+- `archiveConfigured: true`
+- `archiveForumsVerified: true`
+- each entry in `archiveForums[]` has `"ok": true`
 
 ---
 
@@ -68,6 +76,9 @@ When `archiveConfigured` is `false`, archive topic mirror is skipped; TMA chat a
    - `TELEGRAM_WEBHOOK_BASE_URL` — `https://dontrust-api.onrender.com` (registers bot webhook on deploy)
    - `TELEGRAM_WEBHOOK_SECRET` — optional secret for webhook header verification
    - `ARCHIVE_FORUM_LIST_IDS` — comma-separated archive supergroup chat IDs (optional until forum ready)
+   - `ARCHIVE_RETENTION_DAYS` — default 30 (topic delete after deal closed)
+   - `MAX_ATTACHMENT_BYTES` — default 20971520 (20 MB)
+   - `OPENAI_API_KEY` — optional; lazy AI summary + moderation + deadline LLM
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
    - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)
 4. **Health check** (optional): set path `/health` on API service settings.
@@ -101,6 +112,9 @@ When `archiveConfigured` is `false`, archive topic mirror is skipped; TMA chat a
 1. Open client bot → **Start** → welcome + inline **Open Don Trust**; menu button opens TMA
 2. Complete a deal (both deposits) → archive topic appears in configured forum (if `ARCHIVE_FORUM_LIST_IDS` set)
 3. Send a chat message in TMA → mirror in topic + DM to the other party
+4. Upload a photo/PDF in TMA chat → appears in archive topic; edit/delete message → `✏️ EDIT` / `🗑 DELETED` in topic
+5. Open dispute → evidence link/file; mock AI resolves automatically (~4s); bot DM to both parties
+6. Grace period deal → customer receives DM at −3 and −1 day (cron); auto-release DM when grace expires
 
 ---
 

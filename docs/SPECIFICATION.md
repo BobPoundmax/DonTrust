@@ -7,7 +7,7 @@
 ## Vision
 
 - **Product name:** Don Trust
-- **Status:** MVP scaffold — TMA + API with mock blockchain (ADR-0009)
+- **Status:** Demo MVP — TMA + API with mock blockchain; archive v2, notifications, AI moderator (ADR-0013)
 - **Summary:** P2P escrow на TON. **TMA** — сделки, чат, действия; **archive forum + topics** — shadow для арбитража. Чат открывается после **обоих залогов**. AI-арбитры + апелляция. Залог исполнителя N%.
 
 ### Problem
@@ -739,6 +739,21 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Scope iteration 1:** текст only; edit/delete, files, lazy AI, retention cron — позже
 - **Alternatives considered:** Long polling only; ReplyKeyboard вместо Menu Button; GrammY/Telegraf
 
+### ADR-0013 — Demo MVP: archive v2, notifications, AI moderator
+
+- **Date:** 2026-06-26
+- **Context:** ADR-0012 оставил archive iteration 2, proactive bot notifications, AI moderator и dispute polish на потом; нужен production-like demo без on-chain денег.
+- **Decision:**
+  - **Archive v2:** edit/delete audit trail в topic; файлы в чате (multipart → Telegram `file_id` через mirror); lazy AI summary (cron: 1h / 50 messages); topic retention 30 days (`ARCHIVE_RETENTION_DAYS`)
+  - **Health / setup:** `/health` возвращает `archiveForums[]` с verify через `getChat`; startup log + auto-detect forum при promote (ADR-0012)
+  - **Notifications:** deadline −1d (исполнитель); grace −3/−1d (заказчик); auto-release; dispute opened / AI resolved / appeal / admin decision
+  - **AI moderator:** keyword + OpenAI Moderation; deadline extension из чата (regex + optional GPT); system messages в TMA + mirror
+  - **Dispute:** evidence (file/link); auto-trigger mock AI при open; dispute branch в timeline
+  - **Limits:** `MAX_ATTACHMENT_BYTES` default 20 MB (demo; Telegram Bot API до 50 MB)
+  - **Forum threshold:** `ARCHIVE_TOPIC_THRESHOLD` default **900** active topics
+  - **OpenAI:** optional `OPENAI_API_KEY` — summary + moderation + deadline LLM fallback; stub summary без ключа
+- **Alternatives considered:** S3 file storage; WebSocket chat; manual mock AI button only
+
 ---
 
 ## Open questions
@@ -746,7 +761,7 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
 _Unresolved items for future sessions._
 
 1. Язык смарт-контрактов: FunC vs Tact vs другой
-2. Telegram Bot: push-уведомления о статусах спора (частично: chat + invite реализованы в ADR-0012)
+2. Telegram Bot: push о статусах спора — **реализовано** (dispute opened, AI resolved, appeal, admin decision; ADR-0013)
 3. Критерии «слишком сложное дело» для AI
 4. MVP timeline и первый тип сделки (услуга vs товар)
 5. Юридическая модель (disclaimer, jurisdiction)
@@ -755,9 +770,6 @@ _Unresolved items for future sessions._
 8. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
 9. Срок жизни invite/deeplink ссылок (формат зафиксирован: `startapp=deal_{id}`, `start=inv_{dealId}`)
 10. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
-11. Лимиты файлов в TMA (размер, типы; Bot API 50 MB vs local server)
-12. Уведомления заказчику в grace period (за 3/1 день до auto-release?)
-13. Порог «forum almost full» (900 vs 950 active topics)
 
 ---
 
@@ -782,3 +794,4 @@ _Unresolved items for future sessions._
 | 2026-06-23 | Single customer invite link (bot start=inv_{id}); bot routes to Invites; copy-on-click UI |
 | 2026-06-24 | Invite links: auto-resolve bot username via getMe when env missing; health inviteLinksEnabled |
 | 2026-06-24 | Production deploy verification: health deploy flags, archive forum auto-detect on bot promote, RENDER_SERVICES checklist |
+| 2026-06-26 | Demo MVP: archive v2 (files, edit/delete, lazy summary, retention), bot notifications, AI moderator, dispute evidence + auto mock AI (ADR-0013) |

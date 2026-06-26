@@ -3,10 +3,22 @@ import { config, isArchiveConfigured } from '../config.js';
 import {
   alertAdminsViaDm,
   createForumTopic,
+  deleteForumTopic,
+  getChatInfo,
+  sendDocumentToTopic,
+  sendPhotoToTopic,
   sendToTopic,
   TelegramBotError,
 } from '../lib/telegramBot.js';
 import { prisma } from '../db.js';
+
+export interface ArchiveForumStatus {
+  chatId: string;
+  ok: boolean;
+  title?: string;
+  isForum?: boolean;
+  error?: string;
+}
 
 async function countActiveTopicsForForum(forumChatId: string): Promise<number> {
   return prisma.deal.count({
@@ -16,6 +28,30 @@ async function countActiveTopicsForForum(forumChatId: string): Promise<number> {
       closedAt: null,
     },
   });
+}
+
+export async function verifyArchiveForums(): Promise<ArchiveForumStatus[]> {
+  if (!isArchiveConfigured()) return [];
+
+  const results: ArchiveForumStatus[] = [];
+  for (const chatId of config.archiveForumListIds) {
+    try {
+      const chat = await getChatInfo(chatId);
+      results.push({
+        chatId,
+        ok: chat.type === 'supergroup' && Boolean(chat.is_forum),
+        title: chat.title,
+        isForum: chat.is_forum,
+      });
+    } catch (err) {
+      results.push({
+        chatId,
+        ok: false,
+        error: err instanceof TelegramBotError ? err.message : String(err),
+      });
+    }
+  }
+  return results;
 }
 
 export async function pickArchiveForum(): Promise<string | null> {
@@ -73,14 +109,10 @@ export async function ensureArchiveTopic(dealId: string): Promise<void> {
   }
 }
 
-export async function mirrorMessageToArchive(
-  deal: Pick<Deal, 'id' | 'archiveForumChatId' | 'archiveThreadId' | 'customerId' | 'executorId'>,
-  message: Pick<Message, 'body'>,
+function senderLabel(
+  deal: Pick<Deal, 'customerId' | 'executorId'>,
   sender: Pick<User, 'username' | 'id'>,
-): Promise<void> {
-  if (!isArchiveConfigured()) return;
-  if (!deal.archiveForumChatId || deal.archiveThreadId == null) return;
-
+): string {
   const role =
     sender.id === deal.customerId
       ? 'customer'
@@ -88,11 +120,133 @@ export async function mirrorMessageToArchive(
         ? 'executor'
         : 'user';
   const label = sender.username ? `@${sender.username}` : role;
-  const text = `${label} · ${role}: ${message.body}`;
+  return `${label} · ${role}`;
+}
+
+export async function mirrorMessageToArchive(
+  deal: Pick<Deal, 'id' | 'archiveForumChatId' | 'archiveThreadId' | 'customerId' | 'executorId'>,
+  message: Pick<Message, 'body' | 'attachmentType' | 'attachmentName' | 'telegramFileId'>,
+  sender: Pick<User, 'username' | 'id'>,
+  fileBuffer?: Buffer,
+  mimeType?: string,
+): Promise<void> {
+  if (!isArchiveConfigured()) return;
+  if (!deal.archiveForumChatId || deal.archiveThreadId == null) return;
+
+  const label = senderLabel(deal, sender);
+
+  try {
+    if (message.attachmentType && fileBuffer && message.attachmentName && mimeType) {
+      const caption = message.body ? `${label}: ${message.body}` : label;
+      if (message.attachmentType === 'photo') {
+        await sendPhotoToTopic(
+          deal.archiveForumChatId,
+          deal.archiveThreadId,
+          fileBuffer,
+          message.attachmentName,
+          mimeType,
+          caption,
+        );
+      } else {
+        await sendDocumentToTopic(
+          deal.archiveForumChatId,
+          deal.archiveThreadId,
+          fileBuffer,
+          message.attachmentName,
+          mimeType,
+          caption,
+        );
+      }
+      return;
+    }
+
+    if (message.body) {
+      const text = `${label}: ${message.body}`;
+      await sendToTopic(deal.archiveForumChatId, deal.archiveThreadId, text);
+    }
+  } catch (err) {
+    console.error('[archive] mirror failed for deal', deal.id, err);
+  }
+}
+
+export async function mirrorAuditToArchive(
+  deal: Pick<Deal, 'id' | 'archiveForumChatId' | 'archiveThreadId'>,
+  event: 'edit' | 'delete',
+  sender: Pick<User, 'username' | 'id'>,
+  timestamp: Date,
+): Promise<void> {
+  if (!isArchiveConfigured()) return;
+  if (!deal.archiveForumChatId || deal.archiveThreadId == null) return;
+
+  const icon = event === 'edit' ? '✏️ EDIT' : '🗑 DELETED';
+  const label = sender.username ? `@${sender.username}` : sender.id;
+  const text = `${icon} by ${label} · ${timestamp.toISOString()}`;
 
   try {
     await sendToTopic(deal.archiveForumChatId, deal.archiveThreadId, text);
   } catch (err) {
-    console.error('[archive] mirror failed for deal', deal.id, err);
+    console.error('[archive] audit mirror failed', deal.id, err);
   }
+}
+
+export async function mirrorSystemToArchive(
+  deal: Pick<Deal, 'id' | 'archiveForumChatId' | 'archiveThreadId'>,
+  text: string,
+): Promise<void> {
+  if (!isArchiveConfigured()) return;
+  if (!deal.archiveForumChatId || deal.archiveThreadId == null) return;
+
+  try {
+    await sendToTopic(deal.archiveForumChatId, deal.archiveThreadId, `🤖 ${text}`);
+  } catch (err) {
+    console.error('[archive] system mirror failed', deal.id, err);
+  }
+}
+
+export async function sendSummaryToArchive(
+  deal: Pick<Deal, 'id' | 'archiveForumChatId' | 'archiveThreadId' | 'title'>,
+  summary: string,
+): Promise<void> {
+  if (!isArchiveConfigured()) return;
+  if (!deal.archiveForumChatId || deal.archiveThreadId == null) return;
+
+  const text = `📋 AI Summary — ${deal.title}\n\n${summary}`;
+  try {
+    await sendToTopic(deal.archiveForumChatId, deal.archiveThreadId, text);
+  } catch (err) {
+    console.error('[archive] summary failed', deal.id, err);
+  }
+}
+
+export async function processArchiveRetention(): Promise<number> {
+  if (!isArchiveConfigured()) return 0;
+
+  const cutoff = new Date(Date.now() - config.archiveRetentionDays * 86400000);
+  const deals = await prisma.deal.findMany({
+    where: {
+      closedAt: { lte: cutoff },
+      archiveThreadId: { not: null },
+      archiveForumChatId: { not: null },
+    },
+  });
+
+  let deleted = 0;
+  for (const deal of deals) {
+    if (!deal.archiveForumChatId || deal.archiveThreadId == null) continue;
+    try {
+      await deleteForumTopic(deal.archiveForumChatId, deal.archiveThreadId);
+      await prisma.deal.update({
+        where: { id: deal.id },
+        data: { archiveThreadId: null },
+      });
+      deleted += 1;
+    } catch (err) {
+      console.error('[archive] retention delete failed', deal.id, err);
+      await alertAdminsViaDm(
+        `⚠️ Failed to delete archive topic for deal ${deal.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  return deleted;
 }

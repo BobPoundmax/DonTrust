@@ -10,11 +10,13 @@ import {
   mockTxHash,
   toDealDto,
   toDisputeDto,
+  toDisputeEvidenceDto,
   toMessageDto,
   toMockTxDto,
 } from '../lib/mappers.js';
 import { prisma } from '../db.js';
 import { DealStatus } from '@dontrust/shared';
+import { notifyAdminResolved } from './notifications.js';
 
 export async function listAdminDisputes(): Promise<AdminDisputeListItem[]> {
   const disputes = await prisma.dispute.findMany({
@@ -59,11 +61,19 @@ export async function getAdminDisputeDetail(dealId: string): Promise<AdminDisput
     orderBy: { createdAt: 'desc' },
   });
 
+  const evidence = deal.dispute
+    ? await prisma.disputeEvidence.findMany({
+        where: { disputeId: deal.dispute.id },
+        orderBy: { createdAt: 'asc' },
+      })
+    : [];
+
   return {
     deal: toDealDto(deal),
     dispute: toDisputeDto(deal.dispute),
     messages: messages.map(toMessageDto),
     transactions: transactions.map(toMockTxDto),
+    evidence: evidence.map(toDisputeEvidenceDto),
   };
 }
 
@@ -126,6 +136,13 @@ export async function adminResolveDispute(
   });
 
   const dispute = await prisma.dispute.findUniqueOrThrow({ where: { dealId } });
+  const fullDeal = await prisma.deal.findUniqueOrThrow({
+    where: { id: dealId },
+    include: { customer: true, executor: true },
+  });
+  void notifyAdminResolved(fullDeal, refundPercent).catch((err) =>
+    console.error('[notify] admin resolved', err),
+  );
   return { deal: toDealDto(updated), dispute: toDisputeDto(dispute) };
 }
 

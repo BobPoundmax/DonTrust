@@ -4,7 +4,7 @@ P2P escrow on TON — Telegram Mini App + API.
 
 ## Status
 
-**MVP scaffold:** TMA + REST API with mock blockchain (`MOCK_BLOCKCHAIN=true`) and real TON Connect wallet binding.
+**MVP scaffold → Demo MVP:** TMA + REST API with mock blockchain (`MOCK_BLOCKCHAIN=true`) and real TON Connect wallet binding. Archive v2, notifications, AI moderator (see ADR-0013).
 
 Product spec: [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)
 

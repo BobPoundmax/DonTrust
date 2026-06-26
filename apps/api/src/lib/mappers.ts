@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto';
 import type {
   DealDto,
   DisputeDto,
+  DisputeEvidenceDto,
   MessageDto,
   MockAiResult,
   MockTransactionDto,
   UserDto,
 } from '@dontrust/shared';
-import type { Deal, Dispute, Message, MockTransaction, User } from '@prisma/client';
+import type { Deal, Dispute, DisputeEvidence, Message, MockTransaction, User } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export function decimalToString(value: Decimal | null | undefined): string | null {
@@ -57,9 +58,28 @@ export function toMessageDto(
     id: message.id,
     dealId: message.dealId,
     senderId: message.senderId,
-    body: message.body,
+    body: message.deletedAt ? null : message.body,
+    attachmentType: message.attachmentType as MessageDto['attachmentType'],
+    attachmentName: message.deletedAt ? null : message.attachmentName,
+    attachmentMimeType: message.attachmentMimeType,
+    hasAttachment: Boolean(message.telegramFileId && !message.deletedAt),
+    editedAt: message.editedAt?.toISOString() ?? null,
+    deletedAt: message.deletedAt?.toISOString() ?? null,
     createdAt: message.createdAt.toISOString(),
     sender: message.sender ? toUserDto(message.sender) : undefined,
+  };
+}
+
+export function toDisputeEvidenceDto(evidence: DisputeEvidence): DisputeEvidenceDto {
+  return {
+    id: evidence.id,
+    disputeId: evidence.disputeId,
+    uploadedById: evidence.uploadedById,
+    type: evidence.type as DisputeEvidenceDto['type'],
+    url: evidence.url,
+    name: evidence.name,
+    hasFile: Boolean(evidence.telegramFileId),
+    createdAt: evidence.createdAt.toISOString(),
   };
 }
 

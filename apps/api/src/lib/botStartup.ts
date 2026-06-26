@@ -1,5 +1,6 @@
-import { config, isBotConfigured } from '../config.js';
+import { config, isArchiveConfigured, isBotConfigured } from '../config.js';
 import { resolveBotUsername, setDefaultMenuButton, setWebhook } from '../lib/telegramBot.js';
+import { verifyArchiveForums } from '../services/archive.js';
 
 export async function setupTelegramBot(): Promise<void> {
   if (!isBotConfigured()) {
@@ -8,6 +9,19 @@ export async function setupTelegramBot(): Promise<void> {
   }
 
   await resolveBotUsername();
+
+  if (isArchiveConfigured()) {
+    const forums = await verifyArchiveForums();
+    for (const f of forums) {
+      if (f.ok) {
+        console.log(`[archive] forum verified: ${f.chatId} (${f.title})`);
+      } else {
+        console.warn(`[archive] forum check failed: ${f.chatId} — ${f.error ?? 'not a forum supergroup'}`);
+      }
+    }
+  } else {
+    console.warn('[archive] ARCHIVE_FORUM_LIST_IDS not set — mirror and file uploads disabled');
+  }
 
   try {
     await setDefaultMenuButton();
