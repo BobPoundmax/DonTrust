@@ -2,6 +2,7 @@ import {
   DisputeStatus,
   type AdminDisputeDetailDto,
   type AdminDisputeListItem,
+  type AdminAiStuckDisputeItem,
 } from '@dontrust/shared';
 import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -41,6 +42,27 @@ export async function listAdminDisputes(): Promise<AdminDisputeListItem[]> {
   }));
 }
 
+export async function listAiStuckDisputes(): Promise<AdminAiStuckDisputeItem[]> {
+  const disputes = await prisma.dispute.findMany({
+    where: {
+      status: DisputeStatus.AI_PENDING,
+      aiProviderErrorAt: { not: null },
+    },
+    include: { deal: true },
+    orderBy: { aiProviderErrorAt: 'asc' },
+  });
+
+  return disputes.map((d) => ({
+    dealId: d.dealId,
+    dealTitle: d.deal.title,
+    dealAmount: d.deal.amount.toString(),
+    dealCurrency: d.deal.currency,
+    aiProviderErrorAt: d.aiProviderErrorAt!.toISOString(),
+    aiProviderErrorDetail: d.aiProviderErrorDetail,
+    createdAt: d.createdAt.toISOString(),
+  }));
+}
+
 export async function getAdminDisputeDetail(dealId: string): Promise<AdminDisputeDetailDto> {
   const deal = await prisma.deal.findUnique({
     where: { id: dealId },
@@ -74,6 +96,7 @@ export async function getAdminDisputeDetail(dealId: string): Promise<AdminDisput
     messages: messages.map(toMessageDto),
     transactions: transactions.map(toMockTxDto),
     evidence: evidence.map(toDisputeEvidenceDto),
+    aiProviderErrorDetail: deal.dispute.aiProviderErrorDetail,
   };
 }
 

@@ -74,13 +74,32 @@ h1 {
   color: #8b98a5;
 }
 
-.field input {
+.field input,
+.field select,
+.field textarea {
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid #2f3336;
   background: #0f1419;
   color: #e7e9ea;
   font-size: 1rem;
+}
+
+.field textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
 }
 
 .btn {

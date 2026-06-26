@@ -120,6 +120,7 @@ export interface DisputeDto {
   status: DisputeStatus;
   appealReason: string | null;
   mockAiResult: MockAiResult | null;
+  aiReviewDelayed: boolean;
   adminRefundPercent: number | null;
   adminResolvedAt: string | null;
   adminResolvedById: string | null;
@@ -129,6 +130,16 @@ export interface DisputeDto {
 
 export interface PlatformSettingsDto {
   depositPercent: number;
+}
+
+export interface AdminAiStuckDisputeItem {
+  dealId: string;
+  dealTitle: string;
+  dealAmount: string;
+  dealCurrency: string;
+  aiProviderErrorAt: string;
+  aiProviderErrorDetail: string | null;
+  createdAt: string;
 }
 
 export interface AdminDisputeListItem {
@@ -150,6 +161,7 @@ export interface AdminDisputeDetailDto {
   messages: MessageDto[];
   transactions: MockTransactionDto[];
   evidence: DisputeEvidenceDto[];
+  aiProviderErrorDetail: string | null;
 }
 
 export interface AdminResolveDisputeRequest {
@@ -160,11 +172,61 @@ export interface AppealDisputeRequest {
   reason?: string;
 }
 
+export type AiConfidence = 'high' | 'medium' | 'low';
+
+export interface AiArbiterVerdict {
+  name: string;
+  refundPercent: number;
+  confidence?: AiConfidence;
+  tooComplex?: boolean;
+  reasoning?: string;
+  model?: string;
+}
+
+/** Stored in disputes.mock_ai_result — name kept for DB compatibility */
 export interface MockAiResult {
   unanimous: boolean;
   refundPercent: number;
   summary: string;
-  arbiters: { name: string; refundPercent: number }[];
+  tier?: import('./ai-models.js').ArbitrationTier;
+  escalatedReason?: string;
+  arbiters: AiArbiterVerdict[];
+}
+
+export interface AiSettingsDto {
+  tierCompactMax: number;
+  tierStandardMax: number;
+  unanimousTolerancePercent: number;
+  summaryModel: string;
+  summaryPrompt: string;
+  moderationModel: string;
+  moderationPrompt: string;
+  deadlineModel: string;
+  deadlinePrompt: string;
+  arbiterSystemPrompt: string;
+  arbiterModels: import('./ai-models.js').TierArbiterModels;
+  updatedAt: string;
+}
+
+export interface AiProviderStatusDto {
+  configured: boolean;
+  healthy: boolean;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+}
+
+export interface UpdateAiSettingsRequest {
+  tierCompactMax?: number;
+  tierStandardMax?: number;
+  unanimousTolerancePercent?: number;
+  summaryModel?: string;
+  summaryPrompt?: string;
+  moderationModel?: string;
+  moderationPrompt?: string;
+  deadlineModel?: string;
+  deadlinePrompt?: string;
+  arbiterSystemPrompt?: string;
+  arbiterModels?: import('./ai-models.js').TierArbiterModels;
 }
 
 export interface AuthResponse {

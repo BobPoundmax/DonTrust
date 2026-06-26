@@ -1,6 +1,6 @@
 import type { Deal, Message, User } from '@prisma/client';
 import { prisma } from '../db.js';
-import { checkModeration, detectDeadlineExtension } from '../lib/openai.js';
+import { checkModeration, detectDeadlineExtension } from '../services/ai/chat.js';
 import { mirrorSystemToArchive } from './archive.js';
 
 const SYSTEM_SENDER_PREFIX = '__system__';

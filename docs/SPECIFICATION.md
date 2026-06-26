@@ -754,6 +754,19 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **OpenAI:** optional `OPENAI_API_KEY` — summary + moderation + deadline LLM fallback; stub summary без ключа
 - **Alternatives considered:** S3 file storage; WebSocket chat; manual mock AI button only
 
+### ADR-0014 — OpenRouter AI arbiters and admin-configurable prompts
+
+- **Date:** 2026-06-26
+- **Context:** Mock AI arbiters and direct OpenAI calls need replacement with tiered real arbitration (Gastón / Germán / Clemón), passive chat monitoring via OpenRouter, and operator-editable models/prompts without redeploy.
+- **Decision:**
+  - **Provider:** OpenRouter (`OPENROUTER_API_KEY` on API only); chat completions for summary, moderation LLM, deadline detect, and arbitration
+  - **Tiers (deal amount, USDT ≈ TON 1:1):** Compact ($1–100), Standard ($100–10K), Premium ($10K+); default models per tier in `ai_platform_config`
+  - **Arbitration:** 3 parallel arbiters; unanimous within `unanimousTolerancePercent` (default 5) → result stored; else `admin_pending`; any `tooComplex` → `admin_pending`
+  - **Provider failure:** `ai_pending` + `aiProviderErrorAt`; neutral user message (`aiReviewDelayed`); admin stuck queue + retry; cron auto-retry when healthy
+  - **Config:** `ai_platform_config` singleton seeded on startup; Admin Settings UI for models (curated dropdown) and prompts
+  - **Chat monitoring defaults:** `openai/gpt-5.4-nano` for summary, moderation, deadline
+- **Alternatives considered:** Per-provider API keys; env-only prompts; majority 2/3 voting; mock fallback in production
+
 ---
 
 ## Open questions
@@ -762,7 +775,7 @@ _Unresolved items for future sessions._
 
 1. Язык смарт-контрактов: FunC vs Tact vs другой
 2. Telegram Bot: push о статусах спора — **реализовано** (dispute opened, AI resolved, appeal, admin decision; ADR-0013)
-3. Критерии «слишком сложное дело» для AI
+3. Критерии «слишком сложное дело» для AI — **частично:** arbiter JSON `tooComplex` + spread > tolerance (ADR-0014)
 4. MVP timeline и первый тип сделки (услуга vs товар)
 5. Юридическая модель (disclaimer, jurisdiction)
 6. On-chain логика partial release, auto-release и распределения залога
@@ -795,3 +808,4 @@ _Unresolved items for future sessions._
 | 2026-06-24 | Invite links: auto-resolve bot username via getMe when env missing; health inviteLinksEnabled |
 | 2026-06-24 | Production deploy verification: health deploy flags, archive forum auto-detect on bot promote, RENDER_SERVICES checklist |
 | 2026-06-26 | Demo MVP: archive v2 (files, edit/delete, lazy summary, retention), bot notifications, AI moderator, dispute evidence + auto mock AI (ADR-0013) |
+| 2026-06-26 | OpenRouter AI arbiters (tiered Compact/Standard/Premium), ai_platform_config, admin AI settings (ADR-0014) |

@@ -224,7 +224,13 @@ export function DisputePage() {
 
       {dispute.status === DisputeStatus.AI_PENDING && !dispute.mockAiResult && (
         <Section header="AI arbiters">
-          <p>Gastón, Germán, Clemón are reviewing your dispute…</p>
+          {dispute.aiReviewDelayed ? (
+            <p>
+              Review may take longer than usual. We will notify you when a decision is ready.
+            </p>
+          ) : (
+            <p>Gastón, Germán, and Clemón are reviewing your dispute…</p>
+          )}
           {resolving && <Spinner size="s" />}
           {error && <p className="error-text">{error}</p>}
           <Button stretched mode="bezeled" loading={appealing} onClick={() => void appeal()}>

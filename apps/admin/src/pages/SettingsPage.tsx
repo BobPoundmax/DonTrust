@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { AiSettingsPanel } from '../components/AiSettingsPanel';
 
 export function SettingsPage() {
   const { token } = useAuth();
@@ -46,29 +47,33 @@ export function SettingsPage() {
       </nav>
 
       <h1>Platform settings</h1>
-      <p className="muted">Executor deposit percent applied to new deals.</p>
 
-      {loading && <p className="muted">Loading…</p>}
+      <div className="card">
+        <h2>Deposit</h2>
+        <p className="muted">Executor deposit percent applied to new deals.</p>
+        {loading && <p className="muted">Loading…</p>}
+        {!loading && (
+          <>
+            <label className="field">
+              <span>Deposit percent (N%)</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={depositPercent}
+                onChange={(e) => setDepositPercent(Number(e.target.value))}
+              />
+            </label>
+            {error && <p className="error-text">{error}</p>}
+            {saved && <p className="success-text">Deposit settings saved.</p>}
+            <button type="button" className="btn primary" disabled={saving} onClick={() => void save()}>
+              {saving ? 'Saving…' : 'Save deposit'}
+            </button>
+          </>
+        )}
+      </div>
 
-      {!loading && (
-        <div className="card">
-          <label className="field">
-            <span>Deposit percent (N%)</span>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={depositPercent}
-              onChange={(e) => setDepositPercent(Number(e.target.value))}
-            />
-          </label>
-          {error && <p className="error-text">{error}</p>}
-          {saved && <p className="success-text">Saved.</p>}
-          <button type="button" className="btn primary" disabled={saving} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      )}
+      {token && <AiSettingsPanel token={token} />}
     </div>
   );
 }

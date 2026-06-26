@@ -9,7 +9,7 @@ import {
 import { Prisma, type User } from '@prisma/client';
 import { HTTPException } from 'hono/http-exception';
 import { Decimal } from '@prisma/client/runtime/library';
-import { config } from '../config.js';
+import { config, isOpenRouterConfigured } from '../config.js';
 import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent } from './platform.js';
@@ -38,6 +38,7 @@ import {
   notifyNewChatMessage,
 } from './notifications.js';
 import { runMessageModeration } from './moderator.js';
+import { scheduleArbitration } from './ai/arbitration.js';
 import { downloadTelegramFile, getTelegramFile, sendDocumentToTopic, sendPhotoToTopic } from '../lib/telegramBot.js';
 
 const OPEN_STATUSES: DealStatus[] = [
@@ -707,6 +708,8 @@ export async function openDispute(
         status: DisputeStatus.AI_PENDING,
         appealReason: null,
         mockAiResult: Prisma.JsonNull,
+        aiProviderErrorAt: null,
+        aiProviderErrorDetail: null,
         adminRefundPercent: null,
         adminResolvedAt: null,
         adminResolvedById: null,
@@ -721,9 +724,21 @@ export async function openDispute(
   });
 
   void notifyDisputeOpened(updated).catch((err) => console.error('[notify] dispute', err));
-  scheduleAutoMockResolve(deal.id);
+  scheduleDisputeResolution(deal.id);
 
   return toDealDto(updated);
+}
+
+function scheduleDisputeResolution(dealId: string): void {
+  if (isOpenRouterConfigured()) {
+    scheduleArbitration(dealId);
+    return;
+  }
+  if (config.nodeEnv === 'development') {
+    scheduleAutoMockResolve(dealId);
+    return;
+  }
+  scheduleArbitration(dealId);
 }
 
 function scheduleAutoMockResolve(dealId: string): void {
@@ -774,6 +789,12 @@ async function autoMockResolveDispute(dealId: string) {
 }
 
 export async function mockResolveDispute(dealId: string, userId: string) {
+  if (isOpenRouterConfigured()) {
+    throw new HTTPException(400, { message: 'Mock resolve is disabled when OpenRouter is configured' });
+  }
+  if (config.nodeEnv !== 'development') {
+    throw new HTTPException(403, { message: 'Mock resolve is only available in development' });
+  }
   const deal = await getDealForUser(dealId, userId);
   if (deal.status !== DealStatus.DISPUTED) {
     throw new HTTPException(400, { message: 'Deal is not disputed' });

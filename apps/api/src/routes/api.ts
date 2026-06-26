@@ -6,7 +6,7 @@ import {
   isAdminTelegramId,
   isArchiveConfigured,
   isBotConfigured,
-  isOpenAiConfigured,
+  isOpenRouterConfigured,
 } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
@@ -63,7 +63,7 @@ app.get('/health', async (c) => {
     archiveConfigured: isArchiveConfigured(),
     archiveForumsVerified: archiveForums.every((f) => f.ok),
     archiveForums,
-    openAiConfigured: isOpenAiConfigured(),
+    openRouterConfigured: isOpenRouterConfigured(),
     webhookConfigured: Boolean(config.telegramWebhookBaseUrl),
     tmaUrlConfigured: Boolean(config.telegramTmaUrl),
   });

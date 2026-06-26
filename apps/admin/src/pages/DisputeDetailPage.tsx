@@ -84,14 +84,29 @@ export function DisputeDetailPage() {
       {dispute.mockAiResult && (
         <div className="card">
           <strong>AI recommendation</strong>
+          {dispute.mockAiResult.tier && (
+            <p className="muted">Tier: {dispute.mockAiResult.tier}</p>
+          )}
           <p>{dispute.mockAiResult.summary}</p>
           <ul>
             {dispute.mockAiResult.arbiters.map((a) => (
               <li key={a.name}>
                 {a.name}: {a.refundPercent}% refund to customer
+                {a.model && <span className="muted"> · {a.model}</span>}
+                {a.reasoning && <p className="muted">{a.reasoning}</p>}
               </li>
             ))}
           </ul>
+          {dispute.mockAiResult.escalatedReason && (
+            <p className="muted">Escalation: {dispute.mockAiResult.escalatedReason}</p>
+          )}
+        </div>
+      )}
+
+      {detail.aiProviderErrorDetail && (
+        <div className="card">
+          <strong>AI provider error</strong>
+          <p className="error-text">{detail.aiProviderErrorDetail}</p>
         </div>
       )}
 

@@ -1,8 +1,10 @@
 import { DealStatus } from '@dontrust/shared';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
+import { healthCheckOpenRouter } from '../lib/openrouter.js';
 import { sendSummaryToArchive } from '../services/archive.js';
-import { summarizeChat } from '../lib/openai.js';
+import { summarizeChat } from '../services/ai/chat.js';
+import { retryStuckArbitrations } from '../services/ai/arbitration.js';
 import {
   notifyDeadlineReminder,
   notifyGraceReminder,
@@ -135,6 +137,24 @@ export async function processLazySummaries(): Promise<number> {
   }
 
   return summarized;
+}
+
+const AI_RETRY_INTERVAL_MS = 5 * 60_000;
+
+export function startAiRetryCron() {
+  const tick = async () => {
+    try {
+      const health = await healthCheckOpenRouter();
+      if (!health.ok) return;
+      const retried = await retryStuckArbitrations();
+      if (retried > 0) console.log('[ai-retry-cron]', { retried });
+    } catch (err) {
+      console.error('[ai-retry-cron] error', err);
+    }
+  };
+
+  void tick();
+  setInterval(tick, AI_RETRY_INTERVAL_MS);
 }
 
 export function startNotificationCron() {

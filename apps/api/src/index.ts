@@ -5,7 +5,8 @@ import { HTTPException } from 'hono/http-exception';
 import { config } from './config.js';
 import { startArchiveRetentionCron } from './cron/archiveRetention.js';
 import { startGraceCron } from './cron/grace.js';
-import { startLazySummaryCron, startNotificationCron } from './cron/notifications.js';
+import { startLazySummaryCron, startNotificationCron, startAiRetryCron } from './cron/notifications.js';
+import { ensureAiPlatformConfig } from './services/ai/config.js';
 import { setupTelegramBot } from './lib/botStartup.js';
 import { adminRoutes } from './routes/admin.js';
 import { apiRoutes } from './routes/api.js';
@@ -39,9 +40,14 @@ void ensurePlatformConfig().catch((err) => {
   console.error('[startup] platform config init failed', err);
 });
 
+void ensureAiPlatformConfig().catch((err) => {
+  console.error('[startup] AI platform config init failed', err);
+});
+
 startGraceCron();
 startNotificationCron();
 startLazySummaryCron();
+startAiRetryCron();
 startArchiveRetentionCron();
 
 void (async () => {

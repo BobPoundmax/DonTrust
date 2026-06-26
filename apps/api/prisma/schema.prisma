@@ -107,6 +107,24 @@ model PlatformConfig {
   @@map("platform_config")
 }
 
+model AiPlatformConfig {
+  id                         String   @id @default("default")
+  tierCompactMax             Int      @default(100) @map("tier_compact_max")
+  tierStandardMax            Int      @default(10000) @map("tier_standard_max")
+  unanimousTolerancePercent  Int      @default(5) @map("unanimous_tolerance_percent")
+  summaryModel               String   @default("openai/gpt-5.4-nano") @map("summary_model")
+  summaryPrompt              String   @map("summary_prompt") @db.Text
+  moderationModel            String   @default("openai/gpt-5.4-nano") @map("moderation_model")
+  moderationPrompt           String   @map("moderation_prompt") @db.Text
+  deadlineModel              String   @default("openai/gpt-5.4-nano") @map("deadline_model")
+  deadlinePrompt             String   @map("deadline_prompt") @db.Text
+  arbiterSystemPrompt        String   @map("arbiter_system_prompt") @db.Text
+  arbiterModels              Json     @map("arbiter_models")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  @@map("ai_platform_config")
+}
+
 model Dispute {
   id                 String    @id @default(cuid())
   dealId             String    @unique @map("deal_id")
@@ -114,9 +132,11 @@ model Dispute {
   sliderPercent      Int       @map("slider_percent")
   reason             String?
   status             String    @default("ai_pending")
-  appealReason       String?   @map("appeal_reason")
-  mockAiResult       Json?     @map("mock_ai_result")
-  adminRefundPercent Int?      @map("admin_refund_percent")
+  appealReason           String?   @map("appeal_reason")
+  mockAiResult           Json?     @map("mock_ai_result")
+  aiProviderErrorAt      DateTime? @map("ai_provider_error_at")
+  aiProviderErrorDetail  String?   @map("ai_provider_error_detail") @db.Text
+  adminRefundPercent     Int?      @map("admin_refund_percent")
   adminResolvedAt    DateTime? @map("admin_resolved_at")
   adminResolvedById  String?   @map("admin_resolved_by_id")
   resolvedAt         DateTime? @map("resolved_at")

@@ -42,6 +42,7 @@ export const config = {
   archiveRetentionDays: Number(process.env.ARCHIVE_RETENTION_DAYS ?? 30),
   maxAttachmentBytes: Number(process.env.MAX_ATTACHMENT_BYTES ?? 20 * 1024 * 1024),
   openAiApiKey: process.env.OPENAI_API_KEY ?? '',
+  openRouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
   mockAiDelayMs: Number(process.env.MOCK_AI_DELAY_MS ?? 2000),
   summaryIntervalMs: Number(process.env.SUMMARY_INTERVAL_MS ?? 3_600_000),
   summaryMessageThreshold: Number(process.env.SUMMARY_MESSAGE_THRESHOLD ?? 50),
@@ -69,6 +70,10 @@ export function isArchiveConfigured(): boolean {
 
 export function isOpenAiConfigured(): boolean {
   return Boolean(config.openAiApiKey);
+}
+
+export function isOpenRouterConfigured(): boolean {
+  return Boolean(config.openRouterApiKey);
 }
 
 export function isAdminTelegramId(telegramId: string): boolean {

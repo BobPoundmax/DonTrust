@@ -63,4 +63,25 @@ export const api = {
         body: JSON.stringify({ refundPercent }),
       },
     ),
+
+  getAiSettings: (token: string) =>
+    request<{
+      settings: import('@dontrust/shared').AiSettingsDto;
+      curatedModels: import('@dontrust/shared').CuratedModelOption[];
+    }>('/admin/ai-settings', { token }),
+
+  patchAiSettings: (token: string, body: import('@dontrust/shared').UpdateAiSettingsRequest) =>
+    request<{
+      settings: import('@dontrust/shared').AiSettingsDto;
+      curatedModels: import('@dontrust/shared').CuratedModelOption[];
+    }>('/admin/ai-settings', { method: 'PATCH', token, body: JSON.stringify(body) }),
+
+  getAiStatus: (token: string) =>
+    request<import('@dontrust/shared').AiProviderStatusDto>('/admin/ai-status', { token }),
+
+  listAiStuckDisputes: (token: string) =>
+    request<import('@dontrust/shared').AdminAiStuckDisputeItem[]>('/admin/disputes-ai-stuck', { token }),
+
+  retryAiDispute: (token: string, dealId: string) =>
+    request<{ ok: boolean }>(`/admin/disputes/${dealId}/retry-ai`, { method: 'POST', token }),
 };

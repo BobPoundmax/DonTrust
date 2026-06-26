@@ -78,7 +78,8 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
    - `ARCHIVE_FORUM_LIST_IDS` — comma-separated archive supergroup chat IDs (optional until forum ready)
    - `ARCHIVE_RETENTION_DAYS` — default 30 (topic delete after deal closed)
    - `MAX_ATTACHMENT_BYTES` — default 20971520 (20 MB)
-   - `OPENAI_API_KEY` — optional; lazy AI summary + moderation + deadline LLM
+   - `OPENROUTER_API_KEY` — OpenRouter for chat monitoring + AI arbiters (required for real arbitration)
+   - `OPENAI_API_KEY` — deprecated; optional legacy direct OpenAI
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
    - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)
 4. **Health check** (optional): set path `/health` on API service settings.
