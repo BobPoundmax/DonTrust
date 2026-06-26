@@ -10,7 +10,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "check:openrouter": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts",
+    "check:openrouter:render": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts --from-render"
   },
   "dependencies": {
     "@dontrust/shared": "*",

@@ -11,7 +11,9 @@
     "lint": "turbo run lint",
     "db:generate": "npm run db:generate -w @dontrust/api",
     "db:migrate": "npm run db:migrate -w @dontrust/api",
-    "db:push": "npm run db:push -w @dontrust/api"
+    "db:push": "npm run db:push -w @dontrust/api",
+    "check:openrouter": "npm run check:openrouter -w @dontrust/api",
+    "check:openrouter:render": "npm run check:openrouter:render -w @dontrust/api"
   },
   "devDependencies": {
     "turbo": "^2.5.4",

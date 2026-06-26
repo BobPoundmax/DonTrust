@@ -65,3 +65,15 @@ export const DEFAULT_CHAT_MONITOR_MODEL = 'openai/gpt-5.4-nano';
 export function isCuratedModelSlug(slug: string): boolean {
   return CURATED_OPENROUTER_MODELS.some((m) => m.slug === slug);
 }
+
+/** Unique default models used for chat monitoring and tiered arbitration. */
+export function getDefaultPlannedModelSlugs(): string[] {
+  const slugs = new Set<string>([DEFAULT_CHAT_MONITOR_MODEL]);
+  for (const tier of ARBITRATION_TIERS) {
+    const map = DEFAULT_TIER_ARBITER_MODELS[tier];
+    slugs.add(map.gaston);
+    slugs.add(map.german);
+    slugs.add(map.clemon);
+  }
+  return [...slugs];
+}
