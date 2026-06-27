@@ -1,5 +1,6 @@
 import { Address, Cell, Slice } from '@ton/core';
 import { createTonClient } from './tonWallet.js';
+import { withTonRetry } from './tonRetry.js';
 
 export const STATUS_COMPLETED = 6n;
 
@@ -59,7 +60,7 @@ export async function fetchDealEscrowState(
 ): Promise<ParsedDealEscrowState | null> {
   const client = createTonClient();
   const address = Address.parse(escrowContractAddress);
-  const state = await client.getContractState(address);
+  const state = await withTonRetry('getContractState', () => client.getContractState(address));
   if (state.state !== 'active' || !state.data) return null;
   const dataCell = Cell.fromBoc(Buffer.from(state.data))[0];
   return parseDealEscrowData(dataCell);

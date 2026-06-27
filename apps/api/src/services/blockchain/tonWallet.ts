@@ -2,6 +2,7 @@ import { mnemonicToPrivateKey } from '@ton/crypto';
 import { internal, SendMode, toNano } from '@ton/core';
 import { TonClient, WalletContractV5R1, type OpenedContract } from '@ton/ton';
 import { config } from '../../config.js';
+import { withTonRetry } from './tonRetry.js';
 
 let cachedClient: TonClient | null = null;
 let cachedWallet: OpenedContract<WalletContractV5R1> | null = null;
@@ -45,19 +46,21 @@ export async function sendOracleMessage(params: {
   valueTon?: string;
 }): Promise<string> {
   const wallet = await getOracleWallet();
-  const seqno = await wallet.getSeqno();
-  await wallet.sendTransfer({
-    seqno,
-    secretKey: cachedKeyPair!.secretKey,
-    sendMode: SendMode.PAY_GAS_SEPARATELY + SendMode.IGNORE_ERRORS,
-    messages: [
-      internal({
-        to: params.to,
-        value: toNano(params.valueTon ?? '0.05'),
-        bounce: true,
-        body: params.body,
-      }),
-    ],
-  });
+  const seqno = await withTonRetry('getSeqno', () => wallet.getSeqno());
+  await withTonRetry('sendTransfer', () =>
+    wallet.sendTransfer({
+      seqno,
+      secretKey: cachedKeyPair!.secretKey,
+      sendMode: SendMode.PAY_GAS_SEPARATELY + SendMode.IGNORE_ERRORS,
+      messages: [
+        internal({
+          to: params.to,
+          value: toNano(params.valueTon ?? '0.05'),
+          bounce: true,
+          body: params.body,
+        }),
+      ],
+    }),
+  );
   return `${wallet.address.toString()}:${seqno}`;
 }

@@ -21,6 +21,12 @@ export async function validateBlockchainStartup(): Promise<void> {
     );
   }
 
+  if (!config.toncenterApiKey) {
+    console.warn(
+      '[startup] TONCENTER_API_KEY is not set — Toncenter free tier rate limits may block escrow deploy.',
+    );
+  }
+
   if (!isPlatformWalletConfigured()) return;
 
   try {

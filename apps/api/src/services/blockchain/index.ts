@@ -8,6 +8,7 @@ import { MockEscrowBackend } from './mock.js';
 import { TonEscrowBackend } from './ton.js';
 import type { DeployEscrowParams, EscrowBackend } from './types.js';
 import { isOnChainEscrowAddress } from './types.js';
+import { isTonRateLimitError } from './tonRetry.js';
 
 let backend: EscrowBackend | null = null;
 
@@ -35,6 +36,9 @@ export function deployEscrowFailureMessage(
     case 'signing_not_configured':
       return 'On-chain escrow is not configured on the server.';
     case 'deploy_failed':
+      if (result.detail && isTonRateLimitError(new Error(result.detail))) {
+        return 'TON API rate limit reached. Wait about a minute, then tap Retry escrow setup once.';
+      }
       return result.detail ?? 'Failed to deploy escrow contract. Try again in a moment.';
     default:
       return 'Escrow contract is not deployed yet.';
