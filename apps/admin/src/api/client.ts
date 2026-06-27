@@ -38,11 +38,11 @@ export const api = {
   getSettings: (token: string) =>
     request<import('@dontrust/shared').PlatformSettingsDto>('/admin/settings', { token }),
 
-  patchSettings: (token: string, depositPercent: number) =>
+  patchSettings: (token: string, depositPercent: number, gracePeriodDays: number) =>
     request<import('@dontrust/shared').PlatformSettingsDto>('/admin/settings', {
       method: 'PATCH',
       token,
-      body: JSON.stringify({ depositPercent }),
+      body: JSON.stringify({ depositPercent, gracePeriodDays }),
     }),
 
   listDisputes: (token: string) =>

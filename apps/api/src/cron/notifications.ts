@@ -43,7 +43,6 @@ export async function processDeadlineReminders(): Promise<number> {
 
 export async function processGraceReminders(): Promise<number> {
   const now = new Date();
-  const graceMs = config.gracePeriodDays * 86400000;
 
   const deals = await prisma.deal.findMany({
     where: {
@@ -56,6 +55,7 @@ export async function processGraceReminders(): Promise<number> {
   let sent = 0;
   for (const deal of deals) {
     if (!deal.graceStartedAt) continue;
+    const graceMs = deal.gracePeriodDays * 86400000;
     const elapsed = now.getTime() - deal.graceStartedAt.getTime();
     const remaining = graceMs - elapsed;
     const daysLeft = Math.ceil(remaining / 86400000);

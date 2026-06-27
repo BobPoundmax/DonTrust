@@ -12,6 +12,12 @@ function normalizeBotUsername(value: string): string {
 
 let telegramBotUsername = normalizeBotUsername(process.env.TELEGRAM_BOT_USERNAME ?? '');
 
+export type TonNetwork = 'testnet' | 'mainnet';
+
+function parseTonNetwork(value: string | undefined): TonNetwork {
+  return value === 'mainnet' ? 'mainnet' : 'testnet';
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3001),
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -46,6 +52,11 @@ export const config = {
   mockAiDelayMs: Number(process.env.MOCK_AI_DELAY_MS ?? 2000),
   summaryIntervalMs: Number(process.env.SUMMARY_INTERVAL_MS ?? 3_600_000),
   summaryMessageThreshold: Number(process.env.SUMMARY_MESSAGE_THRESHOLD ?? 50),
+  tonNetwork: parseTonNetwork(process.env.TON_NETWORK),
+  platformWalletMnemonic: process.env.PLATFORM_WALLET_MNEMONIC ?? '',
+  platformTreasuryAddress: process.env.PLATFORM_TREASURY_ADDRESS ?? '',
+  platformOracleAddress: process.env.PLATFORM_ORACLE_ADDRESS ?? '',
+  escrowFactoryAddress: process.env.ESCROW_FACTORY_ADDRESS ?? '',
 };
 
 export function setTelegramBotUsername(username: string): void {
@@ -81,4 +92,29 @@ export function isAdminTelegramId(telegramId: string): boolean {
     return true;
   }
   return config.adminTelegramIds.includes(telegramId);
+}
+
+export function isPlatformWalletConfigured(): boolean {
+  return config.platformWalletMnemonic.trim().split(/\s+/).length >= 12;
+}
+
+export function isPlatformTreasuryConfigured(): boolean {
+  return Boolean(config.platformTreasuryAddress.trim());
+}
+
+export function isPlatformOracleConfigured(): boolean {
+  return Boolean(config.platformOracleAddress.trim());
+}
+
+export function isEscrowFactoryConfigured(): boolean {
+  return Boolean(config.escrowFactoryAddress.trim());
+}
+
+export function isBlockchainSigningConfigured(): boolean {
+  return (
+    !config.mockBlockchain &&
+    isPlatformWalletConfigured() &&
+    isPlatformOracleConfigured() &&
+    isEscrowFactoryConfigured()
+  );
 }

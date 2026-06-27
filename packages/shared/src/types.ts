@@ -33,6 +33,8 @@ export const MockTxType = {
 export type MockTxType = (typeof MockTxType)[keyof typeof MockTxType];
 
 export const DEFAULT_DEPOSIT_PERCENT = 1;
+export const DEFAULT_GRACE_PERIOD_DAYS = 7;
+export const MAX_GRACE_PERIOD_DAYS = 30;
 
 export const DisputeStatus = {
   AI_PENDING: 'ai_pending',
@@ -130,6 +132,7 @@ export interface DisputeDto {
 
 export interface PlatformSettingsDto {
   depositPercent: number;
+  gracePeriodDays: number;
 }
 
 export interface AdminAiStuckDisputeItem {

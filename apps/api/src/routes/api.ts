@@ -5,8 +5,13 @@ import {
   config,
   isAdminTelegramId,
   isArchiveConfigured,
+  isBlockchainSigningConfigured,
   isBotConfigured,
+  isEscrowFactoryConfigured,
   isOpenRouterConfigured,
+  isPlatformOracleConfigured,
+  isPlatformTreasuryConfigured,
+  isPlatformWalletConfigured,
 } from '../config.js';
 import { signToken } from '../lib/jwt.js';
 import { validateInitData } from '../lib/telegram.js';
@@ -58,6 +63,12 @@ app.get('/health', async (c) => {
   return c.json({
     ok: true,
     mockBlockchain: config.mockBlockchain,
+    tonNetwork: config.tonNetwork,
+    platformWalletConfigured: isPlatformWalletConfigured(),
+    platformTreasuryConfigured: isPlatformTreasuryConfigured(),
+    platformOracleConfigured: isPlatformOracleConfigured(),
+    escrowFactoryConfigured: isEscrowFactoryConfigured(),
+    blockchainSigningConfigured: isBlockchainSigningConfigured(),
     inviteLinksEnabled: areInviteLinksEnabled(),
     botConfigured: isBotConfigured(),
     archiveConfigured: isArchiveConfigured(),

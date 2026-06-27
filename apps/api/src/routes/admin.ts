@@ -35,11 +35,14 @@ app.get('/admin/settings', async (c) => {
 });
 
 app.patch('/admin/settings', async (c) => {
-  const body = await c.req.json<{ depositPercent?: number }>();
-  if (body.depositPercent == null) {
-    throw new HTTPException(400, { message: 'depositPercent required' });
+  const body = await c.req.json<{ depositPercent?: number; gracePeriodDays?: number }>();
+  if (body.depositPercent == null || body.gracePeriodDays == null) {
+    throw new HTTPException(400, { message: 'depositPercent and gracePeriodDays required' });
   }
-  const settings = await updatePlatformSettings(body.depositPercent);
+  const settings = await updatePlatformSettings({
+    depositPercent: body.depositPercent,
+    gracePeriodDays: body.gracePeriodDays,
+  });
   return c.json(settings);
 });
 

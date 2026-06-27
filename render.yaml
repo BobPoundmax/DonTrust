@@ -47,6 +47,16 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+      - key: TON_NETWORK
+        value: testnet
+      - key: PLATFORM_WALLET_MNEMONIC
+        sync: false
+      - key: PLATFORM_TREASURY_ADDRESS
+        sync: false
+      - key: PLATFORM_ORACLE_ADDRESS
+        sync: false
+      - key: ESCROW_FACTORY_ADDRESS
+        sync: false
 
   - type: web
     name: dontrust-tma

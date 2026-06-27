@@ -34,6 +34,7 @@ model Deal {
   currency         String
   deadline         DateTime
   depositPercent   Int      @default(1) @map("deposit_percent")
+  gracePeriodDays  Int      @default(7) @map("grace_period_days")
   executorUsername String   @map("executor_username")
   customerId       String   @map("customer_id")
   executorId       String?  @map("executor_id")
@@ -101,7 +102,8 @@ model MockTransaction {
 
 model PlatformConfig {
   id             String   @id @default("default")
-  depositPercent Int      @default(1) @map("deposit_percent")
+  depositPercent   Int      @default(1) @map("deposit_percent")
+  gracePeriodDays  Int      @default(7) @map("grace_period_days")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("platform_config")

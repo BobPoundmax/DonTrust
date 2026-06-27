@@ -12,6 +12,10 @@
     "db:generate": "npm run db:generate -w @dontrust/api",
     "db:migrate": "npm run db:migrate -w @dontrust/api",
     "db:push": "npm run db:push -w @dontrust/api",
+    "contracts:build": "npm run build -w @dontrust/contracts",
+    "contracts:test": "npm run test -w @dontrust/contracts",
+    "contracts:deploy:testnet": "npm run deploy:testnet -w @dontrust/contracts",
+    "contracts:deploy:testnet:render": "npm run deploy:testnet:render -w @dontrust/contracts",
     "check:openrouter": "npm run check:openrouter -w @dontrust/api",
     "check:openrouter:render": "npm run check:openrouter:render -w @dontrust/api"
   },

@@ -12,7 +12,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { config, isOpenRouterConfigured } from '../config.js';
 import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
-import { getPlatformDepositPercent } from './platform.js';
+import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
 import {
   depositAmount,
   mockTxHash,
@@ -181,6 +181,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
   }
 
   const depositPercent = await getPlatformDepositPercent();
+  const gracePeriodDays = await getPlatformGracePeriodDays();
 
   const deal = await prisma.deal.create({
     data: {
@@ -191,6 +192,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
       currency: body.currency,
       deadline,
       depositPercent,
+      gracePeriodDays,
       executorUsername: normalizeUsername(body.executorUsername),
       customerId: userId,
     },
@@ -931,16 +933,20 @@ export async function processGracePeriodTransitions() {
     }
   }
 
-  const graceCutoff = new Date(now.getTime() - config.gracePeriodDays * 86400000);
   const graceDeals = await prisma.deal.findMany({
     where: {
       status: DealStatus.GRACE_PERIOD,
-      graceStartedAt: { lte: graceCutoff },
+      graceStartedAt: { not: null },
     },
     include: { executor: true, customer: true },
   });
 
+  let autoReleased = 0;
   for (const deal of graceDeals) {
+    if (!deal.graceStartedAt) continue;
+    const graceMs = deal.gracePeriodDays * 86400000;
+    const graceEndsAt = deal.graceStartedAt.getTime() + graceMs;
+    if (graceEndsAt > now.getTime()) continue;
     const wallet = deal.executor?.walletAddress ?? 'unknown';
     await prisma.$transaction(async (tx) => {
       await tx.mockTransaction.create({
@@ -962,9 +968,10 @@ export async function processGracePeriodTransitions() {
       });
     });
     void notifyAutoRelease(deal).catch((err) => console.error('[notify] auto-release', err));
+    autoReleased += 1;
   }
 
-  return { graceStarted: deals.length, autoReleased: graceDeals.length };
+  return { graceStarted: deals.length, autoReleased };
 }
 
 export async function listMockTransactions(dealId: string, userId: string) {

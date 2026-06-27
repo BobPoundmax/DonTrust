@@ -79,6 +79,12 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
    - `ARCHIVE_RETENTION_DAYS` — default 30 (topic delete after deal closed)
    - `MAX_ATTACHMENT_BYTES` — default 20971520 (20 MB)
    - `OPENROUTER_API_KEY` — OpenRouter for chat monitoring + AI arbiters (required for real arbitration)
+   - **Platform TON wallets** (on `dontrust-api`; fill before `MOCK_BLOCKCHAIN=false`):
+     - `TON_NETWORK` — `testnet` (default) or `mainnet`
+     - `PLATFORM_WALLET_MNEMONIC` — **Secret** — operator wallet seed (24 words); signs dispute/release txs
+     - `PLATFORM_TREASURY_ADDRESS` — receives executor deposit (N%); MVP: same as operator address
+     - `PLATFORM_ORACLE_ADDRESS` — authorized in escrow contract; MVP: same as operator address
+     - `ESCROW_FACTORY_ADDRESS` — deployed escrow/factory contract address (after deploy)
    - `OPENAI_API_KEY` — deprecated; optional legacy direct OpenAI
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
    - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)

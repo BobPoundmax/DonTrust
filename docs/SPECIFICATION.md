@@ -767,22 +767,38 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Chat monitoring defaults:** `openai/gpt-5.4-nano` for summary, moderation, deadline
 - **Alternatives considered:** Per-provider API keys; env-only prompts; majority 2/3 voting; mock fallback in production
 
+### ADR-0015 — TON escrow smart contracts (Tact)
+
+- **Date:** 2026-06-27
+- **Context:** Mock blockchain MVP needs real on-chain escrow; env vars for platform wallet and factory address are in place.
+- **Decision:**
+  - **Language:** Tact + Blueprint in `packages/contracts`
+  - **Pattern:** `EscrowFactory` (singleton, `ESCROW_FACTORY_ADDRESS`) deploys `DealEscrow` per deal
+  - **Tokens:** TON + USDT Jetton (testnet master in TMA config)
+  - **Platform wallets (MVP testnet):** one operator wallet — deploy, treasury (N% fee), oracle signing
+  - **Auto-release:** oracle calls `triggerAutoRelease`; contract enforces `resultDelivered`, `!disputed`, `now >= deadline + gracePeriod`
+  - **Grace period:** admin-configurable (`platform_config.gracePeriodDays`), default **7**, snapshot on deal at creation, max **30**
+  - **Cancel:** customer only before both deposits (not Active) → escrow refund
+  - **Partial release:** oracle only, minimum **1%** to executor
+  - **Deadline update:** oracle `updateDeadline` after chat agreement
+- **Alternatives considered:** FunC; single contract for all deals; permissionless auto-release; 0% partial release
+
 ---
 
 ## Open questions
 
 _Unresolved items for future sessions._
 
-1. Язык смарт-контрактов: FunC vs Tact vs другой
+1. ~~Язык смарт-контрактов: FunC vs Tact vs другой~~ — **Tact** (ADR-0015)
 2. Telegram Bot: push о статусах спора — **реализовано** (dispute opened, AI resolved, appeal, admin decision; ADR-0013)
 3. Критерии «слишком сложное дело» для AI — **частично:** arbiter JSON `tooComplex` + spread > tolerance (ADR-0014)
 4. MVP timeline и первый тип сделки (услуга vs товар)
 5. Юридическая модель (disclaimer, jurisdiction)
-6. On-chain логика partial release, auto-release и распределения залога
+6. ~~On-chain логика partial release, auto-release и распределения залога~~ — **ADR-0015**
 7. Срок апелляции после решения AI (лимит по времени?)
-8. Отмена сделки: кто и на каком этапе может отменить; статус «Отменённые» в истории
+8. ~~Отмена сделки: кто и на каком этапе может отменить~~ — customer до Active (ADR-0015); «Отменённые» в истории — backend UI
 9. Срок жизни invite/deeplink ссылок (формат зафиксирован: `startapp=deal_{id}`, `start=inv_{dealId}`)
-10. Минимальный % при partial pay (можно ли 0% при «согласии» исполнителя?)
+10. ~~Минимальный % при partial pay~~ — **min 1%** executor (ADR-0015)
 
 ---
 
@@ -809,3 +825,4 @@ _Unresolved items for future sessions._
 | 2026-06-24 | Production deploy verification: health deploy flags, archive forum auto-detect on bot promote, RENDER_SERVICES checklist |
 | 2026-06-26 | Demo MVP: archive v2 (files, edit/delete, lazy summary, retention), bot notifications, AI moderator, dispute evidence + auto mock AI (ADR-0013) |
 | 2026-06-26 | OpenRouter AI arbiters (tiered Compact/Standard/Premium), ai_platform_config, admin AI settings (ADR-0014) |
+| 2026-06-27 | TON escrow contracts: Tact Factory+DealEscrow, auto-release oracle guards, admin grace period, cancel/partial rules (ADR-0015) |
