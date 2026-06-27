@@ -73,6 +73,29 @@ function DeeplinkHandler() {
 function AppRoutes() {
   const { loading, error } = useAuth();
 
+  // #region agent log
+  useEffect(() => {
+    fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+      body: JSON.stringify({
+        sessionId: 'dd9cb4',
+        location: 'App.tsx:AppRoutes',
+        message: 'AppRoutes render state',
+        data: {
+          loading,
+          error,
+          branch: loading ? 'loading' : error ? 'error' : 'routes',
+          path: window.location.pathname,
+        },
+        hypothesisId: loading ? 'D' : error ? 'B' : 'C',
+        timestamp: Date.now(),
+        runId: 'pre-fix',
+      }),
+    }).catch(() => {});
+  }, [loading, error]);
+  // #endregion
+
   if (loading) {
     return (
       <div className="app-shell">
@@ -110,6 +133,24 @@ function AppRoutes() {
 }
 
 export function App() {
+  // #region agent log
+  useEffect(() => {
+    fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+      body: JSON.stringify({
+        sessionId: 'dd9cb4',
+        location: 'App.tsx:App',
+        message: 'App mounted',
+        data: { manifestUrl },
+        hypothesisId: 'A',
+        timestamp: Date.now(),
+        runId: 'pre-fix',
+      }),
+    }).catch(() => {});
+  }, []);
+  // #endregion
+
   return (
     <TonConnectUIProvider manifestUrl={manifestUrl} uiPreferences={tonConnectUiPreferences}>
       <AppRoot appearance="dark" platform="base" className="dontrust-app-root">

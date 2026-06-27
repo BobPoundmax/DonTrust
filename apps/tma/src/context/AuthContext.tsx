@@ -55,29 +55,112 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function bootstrap() {
+      const initData = getInitData();
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+        body: JSON.stringify({
+          sessionId: 'dd9cb4',
+          location: 'AuthContext.tsx:bootstrap',
+          message: 'Auth bootstrap start',
+          data: {
+            hasStoredToken: Boolean(token),
+            hasTgInitData: Boolean(window.Telegram?.WebApp?.initData),
+            initDataLength: initData.length,
+            apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3001',
+          },
+          hypothesisId: 'B',
+          timestamp: Date.now(),
+          runId: 'pre-fix',
+        }),
+      }).catch(() => {});
+      // #endregion
       try {
         setLoading(true);
         setError(null);
 
         if (!token) {
-          const auth = await api.authTelegram(getInitData());
+          const auth = await api.authTelegram(initData);
           if (cancelled) return;
           localStorage.setItem('dontrust_token', auth.token);
           setToken(auth.token);
           setUser(auth.user);
+          // #region agent log
+          fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+            body: JSON.stringify({
+              sessionId: 'dd9cb4',
+              location: 'AuthContext.tsx:authOk',
+              message: 'Auth telegram success',
+              data: { userId: auth.user.id },
+              hypothesisId: 'B',
+              timestamp: Date.now(),
+              runId: 'pre-fix',
+            }),
+          }).catch(() => {});
+          // #endregion
         } else {
           const me = await api.getMe(token);
           if (cancelled) return;
           setUser(me);
+          // #region agent log
+          fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+            body: JSON.stringify({
+              sessionId: 'dd9cb4',
+              location: 'AuthContext.tsx:getMeOk',
+              message: 'GetMe success',
+              data: { userId: me.id },
+              hypothesisId: 'B',
+              timestamp: Date.now(),
+              runId: 'pre-fix',
+            }),
+          }).catch(() => {});
+          // #endregion
         }
       } catch (e) {
         if (!cancelled) {
           localStorage.removeItem('dontrust_token');
           setToken(null);
           setError(e instanceof Error ? e.message : 'Auth failed');
+          // #region agent log
+          fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+            body: JSON.stringify({
+              sessionId: 'dd9cb4',
+              location: 'AuthContext.tsx:authErr',
+              message: 'Auth bootstrap failed',
+              data: { error: e instanceof Error ? e.message : String(e) },
+              hypothesisId: 'B',
+              timestamp: Date.now(),
+              runId: 'pre-fix',
+            }),
+          }).catch(() => {});
+          // #endregion
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          // #region agent log
+          fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
+            body: JSON.stringify({
+              sessionId: 'dd9cb4',
+              location: 'AuthContext.tsx:done',
+              message: 'Auth bootstrap finished',
+              data: {},
+              hypothesisId: 'B',
+              timestamp: Date.now(),
+              runId: 'pre-fix',
+            }),
+          }).catch(() => {});
+          // #endregion
+        }
       }
     }
 
