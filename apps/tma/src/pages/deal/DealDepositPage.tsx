@@ -13,6 +13,7 @@ import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessDeposit } from '../../lib/dealRoutes';
 import {
   amountToNano,
+  buildUsdtDepositTransaction,
   customerDepositPayloadBase64,
   depositPercentAmount,
   executorDepositPayloadBase64,
@@ -43,14 +44,14 @@ export function DealDepositPage() {
 
       if (onChain && deal.currency === Currency.TON && deal.escrowContractAddress) {
         if (isEscrow) {
-          const escrowNano = amountToNano(deal.amount);
+          const escrowNano = amountToNano(deal.amount, Currency.TON);
           const gasNano = 50_000_000n;
           const result = await tonConnectUI.sendTransaction({
             validUntil: tonConnectValidUntil(),
             messages: [
               {
                 address: deal.escrowContractAddress,
-                amount: nanoToTonString(escrowNano + gasNano),
+                amount: nanoToTonString(escrowNano + gasNano, Currency.TON),
                 payload: customerDepositPayloadBase64(),
               },
             ],
@@ -58,14 +59,14 @@ export function DealDepositPage() {
           const d = await api.confirmCustomerDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         } else {
-          const depositNano = depositPercentAmount(deal.amount, deal.depositPercent);
+          const depositNano = depositPercentAmount(deal.amount, deal.depositPercent, Currency.TON);
           const gasNano = 50_000_000n;
           const result = await tonConnectUI.sendTransaction({
             validUntil: tonConnectValidUntil(),
             messages: [
               {
                 address: deal.escrowContractAddress,
-                amount: nanoToTonString(depositNano + gasNano),
+                amount: nanoToTonString(depositNano + gasNano, Currency.TON),
                 payload: executorDepositPayloadBase64(),
               },
             ],
@@ -73,8 +74,33 @@ export function DealDepositPage() {
           const d = await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         }
-      } else if (onChain && deal.currency === Currency.USDT) {
-        setActionError('USDT on-chain deposits are not available yet. Use TON or mock mode.');
+      } else if (onChain && deal.currency === Currency.USDT && deal.escrowContractAddress) {
+        const ownerAddress = user?.walletAddress;
+        if (!ownerAddress) {
+          throw new Error('Wallet address is required for USDT deposit');
+        }
+        const amount = isEscrow
+          ? amountToNano(deal.amount, Currency.USDT)
+          : depositPercentAmount(deal.amount, deal.depositPercent, Currency.USDT);
+        const tx = await buildUsdtDepositTransaction({
+          ownerAddress,
+          escrowContractAddress: deal.escrowContractAddress,
+          amount,
+        });
+        const result = await tonConnectUI.sendTransaction({
+          validUntil: tonConnectValidUntil(),
+          messages: [
+            {
+              address: tx.jettonWalletAddress,
+              amount: tx.tonAmount,
+              payload: tx.payload,
+            },
+          ],
+        });
+        const d = isEscrow
+          ? await api.confirmCustomerDeposit(token, id, { txHash: result.boc })
+          : await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
+        setDeal(d);
       } else if (onChain && !deal.escrowContractAddress) {
         setActionError('Escrow contract is not deployed yet. Wait for executor wallet setup.');
       } else {
@@ -89,7 +115,7 @@ export function DealDepositPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [deal, health, id, refetch, setDeal, token, tonConnectUI]);
+  }, [deal, health, id, refetch, setDeal, token, tonConnectUI, user?.walletAddress]);
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;

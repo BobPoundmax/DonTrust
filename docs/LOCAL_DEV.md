@@ -83,7 +83,8 @@ After **both deposits** on a deal, the API creates a forum topic and mirrors TMA
 
 - Manifest: `apps/tma/public/tonconnect-manifest.json`
 - Use a wallet with **testnet** enabled for connection testing.
-- Deposits are **mock** (`MOCK_BLOCKCHAIN=true`): wallet must be connected, but no on-chain transaction is sent.
+- Deposits are **mock** by default (`MOCK_BLOCKCHAIN=true`): wallet must be connected, but no on-chain transaction is sent.
+- For real testnet TON/USDT: set `MOCK_BLOCKCHAIN=false` and platform wallet env (see [`.env.example`](../.env.example) and [`RENDER_SERVICES.md`](RENDER_SERVICES.md#blockchain-smoke-test-testnet)); run `npm run check:blockchain`.
 
 ## Admin panel (local)
 

@@ -85,7 +85,7 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
      - `PLATFORM_TREASURY_ADDRESS` — receives executor deposit (N%); MVP: same as operator address
      - `PLATFORM_ORACLE_ADDRESS` — authorized in escrow contract; MVP: same as operator address
      - `ESCROW_FACTORY_ADDRESS` — deployed escrow/factory contract address (after deploy)
-     - Testnet reference: `kQBCItNFr2-CawBGjkns586L9ejQac5P3GagW6TAg7cgMlwC` (`packages/contracts/deployments/testnet.json`)
+     - Testnet reference: `kQAUEFuvyp3uizEpQhNsM2RZLFFug5FzCDHd9w3aNP8nr16R` (`packages/contracts/deployments/testnet.json`)
      - `TONCENTER_API_KEY` — optional; reduces Toncenter rate limits for oracle sends
    - `OPENAI_API_KEY` — deprecated; optional legacy direct OpenAI
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
@@ -127,13 +127,19 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
 
 ## Blockchain smoke test (testnet)
 
-1. Deploy factory if needed: `npm run contracts:deploy:testnet` (or use address in `packages/contracts/deployments/testnet.json`)
+**Prerequisite:** after any change to `packages/contracts`, redeploy factory and update `ESCROW_FACTORY_ADDRESS` (old deals keep old contract code).
+
+1. Deploy factory: `npm run contracts:deploy:testnet` (or use address in `packages/contracts/deployments/testnet.json`)
 2. On API env: set `ESCROW_FACTORY_ADDRESS`, `PLATFORM_WALLET_MNEMONIC`, `PLATFORM_TREASURY_ADDRESS`, `PLATFORM_ORACLE_ADDRESS` (MVP: same W5 address for treasury + oracle)
-3. Fund operator wallet with testnet TON (≥ 0.5 TON)
-4. Run `npm run check:blockchain` locally with the same env — expect `Signing configured: true` and wallet balance
-5. Set `MOCK_BLOCKCHAIN=false` on API → redeploy
-6. Create deal when executor is registered with wallet → verify `escrowContractAddress` on deal in API response
-7. Grace auto-release and admin dispute resolve send oracle messages (`TriggerAutoRelease`, `OracleResolve`) when contract address is set
+3. Set `USDT_JETTON_MASTER=kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy` (testnet)
+4. Fund operator wallet with testnet TON (≥ 0.5 TON)
+5. Run `npm run check:blockchain` locally with the same env — expect `Signing configured: true` and wallet balance
+6. Set `MOCK_BLOCKCHAIN=false` on API → redeploy
+7. Executor connects wallet in TMA **before** customer creates deal (escrow deploy needs executor `wallet_address`)
+8. **TON deal:** customer TonConnect deposit → executor deposit → customer ReleaseFull + acceptance → `completed`
+9. **USDT deal:** both parties need testnet USDT in jetton wallet + TON for gas; customer/executor send jetton transfer to escrow via TMA deposit screen → API confirm polls contract state
+10. Grace auto-release and admin dispute resolve send oracle messages (`TriggerAutoRelease`, `OracleResolve`) when contract address is set
+11. `/health` → `mockBlockchain: false`, `blockchainSigningConfigured: true`
 
 ---
 

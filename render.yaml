@@ -12,7 +12,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: MOCK_BLOCKCHAIN
-        value: "true"
+        value: "false"
       - key: DEPOSIT_PERCENT_DEFAULT
         value: "1"
       - key: GRACE_PERIOD_DAYS
@@ -56,10 +56,9 @@ services:
       - key: PLATFORM_ORACLE_ADDRESS
         sync: false
       - key: ESCROW_FACTORY_ADDRESS
-        sync: false
-      # Testnet default from packages/contracts/deployments/testnet.json — override in Dashboard if redeployed
-      # - key: ESCROW_FACTORY_ADDRESS
-      #   value: kQBCItNFr2-CawBGjkns586L9ejQac5P3GagW6TAg7cgMlwC
+        value: kQAUEFuvyp3uizEpQhNsM2RZLFFug5FzCDHd9w3aNP8nr16R
+      - key: USDT_JETTON_MASTER
+        value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
       - key: TONCENTER_API_KEY
         sync: false
 
@@ -76,6 +75,8 @@ services:
         sync: false
       - key: VITE_TELEGRAM_TMA_APP_SHORT_NAME
         sync: false
+      - key: VITE_USDT_JETTON_MASTER
+        value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
     routes:
       - type: rewrite
         source: /*

@@ -37,13 +37,13 @@ function CustomerAcceptanceActions({
   const onChain = isOnChainMode(health, deal.escrowContractAddress);
 
   const fullPayment = async () => {
-    if (onChain && deal.currency === Currency.TON && deal.escrowContractAddress) {
+    if (onChain && deal.escrowContractAddress) {
       await tonConnectUI.sendTransaction({
         validUntil: tonConnectValidUntil(),
         messages: [
           {
             address: deal.escrowContractAddress,
-            amount: nanoToTonString(50_000_000n),
+            amount: nanoToTonString(50_000_000n, Currency.TON),
             payload: releaseFullPayloadBase64(),
           },
         ],

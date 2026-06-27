@@ -13,24 +13,6 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // #region agent log
-  useEffect(() => {
-    fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'dd9cb4' },
-      body: JSON.stringify({
-        sessionId: 'dd9cb4',
-        location: 'DashboardPage.tsx:mount',
-        message: 'Dashboard mounted',
-        data: { hasToken: Boolean(token) },
-        hypothesisId: 'C',
-        timestamp: Date.now(),
-        runId: 'pre-fix',
-      }),
-    }).catch(() => {});
-  }, [token]);
-  // #endregion
-
   useEffect(() => {
     if (!token) return;
     void api

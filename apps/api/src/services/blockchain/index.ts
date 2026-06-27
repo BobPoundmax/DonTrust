@@ -1,5 +1,5 @@
 import { Decimal } from '@prisma/client/runtime/library';
-import { Currency } from '@dontrust/shared';
+import { Currency, amountToChainUnits } from '@dontrust/shared';
 import type { Deal, User } from '@prisma/client';
 import { config, isBlockchainSigningConfigured } from '../../config.js';
 import { prisma } from '../../db.js';
@@ -18,8 +18,9 @@ export function getEscrowBackend(): EscrowBackend {
   return backend;
 }
 
-export function amountToNano(amount: Decimal): bigint {
-  return BigInt(amount.mul(1_000_000_000).toFixed(0));
+/** @deprecated Use amountToChainUnits(amount, currency) */
+export function amountToNano(amount: Decimal, currency: Currency = Currency.TON): bigint {
+  return amountToChainUnits(amount.toString(), currency);
 }
 
 function buildDeployParams(
@@ -36,7 +37,7 @@ function buildDeployParams(
     onChainDealId: deal.onChainDealId ? BigInt(deal.onChainDealId) : dealIdToOnChain(deal.id),
     customerAddress,
     executorAddress,
-    escrowAmountNano: amountToNano(deal.amount),
+    escrowAmountNano: amountToChainUnits(deal.amount.toString(), deal.currency as Currency),
     depositPercent: deal.depositPercent,
     deadlineUnix: Math.floor(deal.deadline.getTime() / 1000),
     gracePeriodSeconds: deal.gracePeriodDays * 86400,

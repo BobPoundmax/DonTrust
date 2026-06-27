@@ -1,5 +1,6 @@
 import { Section } from '@telegram-apps/telegram-ui';
 import type { DealDto } from '@dontrust/shared';
+import { formatExecutorLabel, formatParticipant } from '../lib/formatParticipant';
 import { statusLabel } from '../lib/statusLabels';
 
 interface DealSummaryProps {
@@ -21,8 +22,7 @@ export function DealSummary({ deal }: DealSummaryProps) {
           · deadline {new Date(deal.deadline).toLocaleString()}
         </p>
         <p>
-          Customer: @{deal.customer?.username ?? '—'} · Executor: @
-          {deal.executor?.username ?? deal.executorUsername}
+          Customer: {formatParticipant(deal.customer)} · Executor: {formatExecutorLabel(deal)}
         </p>
         {deal.agreedAmount && (
           <p>

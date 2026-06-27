@@ -611,6 +611,48 @@ body {
   padding: 0;
 }
 
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.chat-composer-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-composer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: var(--dontrust-secondary-bg);
+  color: var(--dontrust-hint);
+  cursor: pointer;
+  padding: 0;
+}
+
+.chat-composer-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chat-composer-btn--send {
+  background: var(--dontrust-link);
+  color: #fff;
+}
+
+.chat-composer-btn--send:not(:disabled):active {
+  opacity: 0.85;
+}
+
 .evidence-list {
   margin: 0 0 12px;
   padding-left: 18px;

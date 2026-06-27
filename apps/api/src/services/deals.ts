@@ -1,6 +1,8 @@
 import {
   DealStatus,
   DisputeStatus,
+  Currency,
+  amountToChainUnits,
   type AcceptanceRequest,
   type CreateDealRequest,
   type DepositConfirmRequest,
@@ -14,7 +16,15 @@ import { config, isOpenRouterConfigured } from '../config.js';
 import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
-import { tryDeployDealEscrow, triggerOnChainAutoRelease, usesOnChainEscrow, verifyCustomerDepositOnChain, verifyExecutorDepositOnChain, verifyReleaseCompleteOnChain, releaseOnChainPartial, amountToNano } from './blockchain/index.js';
+import {
+  tryDeployDealEscrow,
+  triggerOnChainAutoRelease,
+  usesOnChainEscrow,
+  verifyCustomerDepositOnChain,
+  verifyExecutorDepositOnChain,
+  verifyReleaseCompleteOnChain,
+  releaseOnChainPartial,
+} from './blockchain/index.js';
 import {
   depositAmount,
   mockTxHash,
@@ -84,6 +94,10 @@ export async function upsertUserFromTelegram(data: {
   username?: string;
   firstName?: string;
 }): Promise<User> {
+  const updateData: { username?: string | null; firstName?: string | null } = {};
+  if (data.username !== undefined) updateData.username = data.username ?? null;
+  if (data.firstName !== undefined) updateData.firstName = data.firstName ?? null;
+
   return prisma.user.upsert({
     where: { telegramId: data.telegramId },
     create: {
@@ -91,10 +105,7 @@ export async function upsertUserFromTelegram(data: {
       username: data.username ?? null,
       firstName: data.firstName ?? null,
     },
-    update: {
-      username: data.username ?? null,
-      firstName: data.firstName ?? null,
-    },
+    update: updateData,
   });
 }
 
@@ -275,11 +286,6 @@ export async function confirmCustomerDeposit(
     return mockCustomerDeposit(dealId, userId);
   }
 
-  if (deal.currency !== 'TON') {
-    throw new HTTPException(400, {
-      message: 'On-chain customer deposit is TON-only for now; use mock mode for USDT',
-    });
-  }
   if (!deal.escrowContractAddress) {
     throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
   }
@@ -325,11 +331,6 @@ export async function confirmExecutorDeposit(
     return mockExecutorDeposit(dealId, userId);
   }
 
-  if (deal.currency !== 'TON') {
-    throw new HTTPException(400, {
-      message: 'On-chain executor deposit is TON-only for now; use mock mode for USDT',
-    });
-  }
   if (!deal.escrowContractAddress) {
     throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
   }
@@ -691,11 +692,6 @@ export async function processAcceptance(
 
   if (body.type === 'full') {
     if (usesOnChainEscrow(deal)) {
-      if (deal.currency !== 'TON') {
-        throw new HTTPException(400, {
-          message: 'On-chain release is TON-only for now',
-        });
-      }
       const verified = await verifyReleaseCompleteOnChain(deal);
       if (!verified) {
         throw new HTTPException(408, {
@@ -765,10 +761,10 @@ export async function executorAgreeRenegotiation(dealId: string, userId: string)
   const wallet = deal.executor?.walletAddress ?? 'unknown';
   let txHash = mockTxHash();
   if (usesOnChainEscrow(deal)) {
-    if (deal.currency !== 'TON') {
-      throw new HTTPException(400, { message: 'On-chain partial release is TON-only for now' });
-    }
-    const onChainTx = await releaseOnChainPartial(deal, amountToNano(deal.agreedAmount));
+    const onChainTx = await releaseOnChainPartial(
+      deal,
+      amountToChainUnits(deal.agreedAmount.toString(), deal.currency as Currency),
+    );
     if (!onChainTx) {
       throw new HTTPException(500, { message: 'On-chain partial release failed' });
     }

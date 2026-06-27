@@ -1,8 +1,9 @@
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox';
-import { Address, toNano } from '@ton/core';
+import { Address, beginCell, toNano } from '@ton/core';
 import '@ton/test-utils';
 import {
   CreateDeal,
+  CURRENCY_JETTON,
   CURRENCY_TON,
   EscrowFactory,
 } from '../build/EscrowFactory/EscrowFactory_EscrowFactory';
@@ -11,6 +12,7 @@ import {
   DealEscrow,
   DeliverResult,
   ExecutorDeposit,
+  JettonTransferNotification,
   ReleaseFull,
   TriggerAutoRelease,
 } from '../build/EscrowFactory/EscrowFactory_DealEscrow';
@@ -136,5 +138,85 @@ describe('DealEscrow TON flow', () => {
       { $$type: 'TriggerAutoRelease' } satisfies TriggerAutoRelease,
     );
     expect(auto.transactions).toHaveTransaction({ to: executor.address, success: true });
+  });
+});
+
+describe('DealEscrow USDT jetton flow', () => {
+  let blockchain: Blockchain;
+  let deployer: SandboxContract<TreasuryContract>;
+  let treasury: SandboxContract<TreasuryContract>;
+  let oracle: SandboxContract<TreasuryContract>;
+  let customer: SandboxContract<TreasuryContract>;
+  let executor: SandboxContract<TreasuryContract>;
+  let jettonWallet: SandboxContract<TreasuryContract>;
+  let factory: SandboxContract<EscrowFactory>;
+  let deal: SandboxContract<DealEscrow>;
+  let jettonMaster: Address;
+
+  const escrowAmount = 1_000_000n;
+  const dealId = 84n;
+
+  beforeEach(async () => {
+    blockchain = await Blockchain.create();
+    deployer = await blockchain.treasury('deployer');
+    treasury = await blockchain.treasury('treasury');
+    oracle = await blockchain.treasury('oracle');
+    customer = await blockchain.treasury('customer');
+    executor = await blockchain.treasury('executor');
+    jettonWallet = await blockchain.treasury('jettonWallet');
+    jettonMaster = (await blockchain.treasury('jetton')).address;
+
+    factory = blockchain.openContract(
+      await EscrowFactory.fromInit(treasury.address, oracle.address, jettonMaster, GRACE),
+    );
+    await factory.send(deployer.getSender(), { value: toNano('0.1') }, null);
+
+    deal = blockchain.openContract(
+      await DealEscrow.fromInit(
+        dealId,
+        customer.address,
+        executor.address,
+        oracle.address,
+        treasury.address,
+        jettonMaster,
+        escrowAmount,
+        1n,
+        BigInt(Math.floor(Date.now() / 1000) + 86400),
+        GRACE,
+        CURRENCY_JETTON,
+      ),
+    );
+
+    await factory.send(
+      deployer.getSender(),
+      { value: toNano('0.2') },
+      {
+        $$type: 'CreateDeal',
+        dealId,
+        customer: customer.address,
+        executor: executor.address,
+        escrowAmount,
+        depositPercent: 1n,
+        deadline: BigInt(Math.floor(Date.now() / 1000) + 86400),
+        gracePeriod: GRACE,
+        currency: CURRENCY_JETTON,
+      } satisfies CreateDeal,
+    );
+  });
+
+  it('accepts customer jetton deposit notification', async () => {
+    const deposit = await deal.send(
+      jettonWallet.getSender(),
+      { value: toNano('0.05') },
+      {
+        $$type: 'JettonTransferNotification',
+        queryId: 0n,
+        amount: escrowAmount,
+        sender: customer.address,
+        forwardPayload: beginCell().endCell().asSlice(),
+      } satisfies JettonTransferNotification,
+    );
+
+    expect(deposit.transactions).toHaveTransaction({ from: jettonWallet.address, success: true });
   });
 });

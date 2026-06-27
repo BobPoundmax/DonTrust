@@ -7,7 +7,7 @@
 ## Vision
 
 - **Product name:** Don Trust
-- **Status:** Demo MVP — TMA + API with mock blockchain; archive v2, notifications, AI moderator (ADR-0013)
+- **Status:** Demo MVP — TMA + API; real testnet escrow when `MOCK_BLOCKCHAIN=false` (TON + USDT Jetton)
 - **Summary:** P2P escrow на TON. **TMA** — сделки, чат, действия; **archive forum + topics** — shadow для арбитража. Чат открывается после **обоих залогов**. AI-арбитры + апелляция. Залог исполнителя N%.
 
 ### Problem
@@ -774,7 +774,9 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
 - **Decision:**
   - **Language:** Tact + Blueprint in `packages/contracts`
   - **Pattern:** `EscrowFactory` (singleton, `ESCROW_FACTORY_ADDRESS`) deploys `DealEscrow` per deal
-  - **Tokens:** TON + USDT Jetton (testnet master in TMA config)
+  - **Tokens:** TON + USDT Jetton (testnet master in env / TMA config); USDT amounts use **6** decimals on-chain, TON **9**
+  - **USDT flow:** TMA sends jetton transfer to escrow; contract stores jetton wallet on first notification; release/dispute/auto-release/cancel send jetton outbound via treasury/executor/customer wallet addresses
+  - **Redeploy:** after contract code changes run `npm run contracts:deploy:testnet` and update `ESCROW_FACTORY_ADDRESS`
   - **Platform wallets (MVP testnet):** one operator wallet — deploy, treasury (N% fee), oracle signing
   - **Auto-release:** oracle calls `triggerAutoRelease`; contract enforces `resultDelivered`, `!disputed`, `now >= deadline + gracePeriod`
   - **Grace period:** admin-configurable (`platform_config.gracePeriodDays`), default **7**, snapshot on deal at creation, max **30**
@@ -826,5 +828,6 @@ _Unresolved items for future sessions._
 | 2026-06-26 | Demo MVP: archive v2 (files, edit/delete, lazy summary, retention), bot notifications, AI moderator, dispute evidence + auto mock AI (ADR-0013) |
 | 2026-06-26 | OpenRouter AI arbiters (tiered Compact/Standard/Premium), ai_platform_config, admin AI settings (ADR-0014) |
 | 2026-06-27 | TON escrow contracts: Tact Factory+DealEscrow, auto-release oracle guards, admin grace period, cancel/partial rules (ADR-0015) |
+| 2026-06-27 | Real testnet TON + USDT: currency-aware chain units (shared), jetton release in DealEscrow, TMA jetton deposits via TonConnect, API on-chain confirm for USDT; redeploy factory required after contract update |
 | 2026-06-27 | Grace period end-to-end (API cron fixes, TMA accept/dispute in grace, dynamic countdown); API↔TON bridge scaffold (escrow deploy, oracle auto-release/resolve) |
 | 2026-06-27 | On-chain deposits and release: TON Connect CustomerDeposit/ExecutorDeposit/ReleaseFull, API confirm + contract state verify, oracle ReleasePartial |

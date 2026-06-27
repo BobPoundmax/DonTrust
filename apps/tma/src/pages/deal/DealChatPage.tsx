@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Spinner } from '@telegram-apps/telegram-ui';
 import type { MessageDto } from '@dontrust/shared';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +39,33 @@ function ChatAttachmentImage({
 
   if (!src) return <span className="chat-attachment-doc">Loading…</span>;
   return <img src={src} alt={alt} className="chat-attachment-img" />;
+}
+
+function AttachIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M16.5 6v11.5a4 4 0 0 1-8 0V5.5a2.5 2.5 0 0 1 5 0v10a1.5 1.5 0 0 1-3 0V6"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function isSystemMessage(m: MessageDto): boolean {
@@ -230,32 +257,49 @@ export function DealChatPage() {
 
       {error && <p className="error-text">{error}</p>}
 
-      <Section header="Message">
-        <div className="form-stack">
-          <Input
-            placeholder="Message..."
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,.pdf,.zip,.doc,.docx"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void sendFile(file);
-              e.target.value = '';
-            }}
-          />
-          <Button stretched mode="bezeled" onClick={() => fileInputRef.current?.click()}>
-            Attach file
-          </Button>
-          <Button stretched loading={actionLoading} onClick={() => void sendMessage()}>
-            Send
-          </Button>
-        </div>
-      </Section>
+      <div className="chat-composer">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.pdf,.zip,.doc,.docx"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void sendFile(file);
+            e.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          className="chat-composer-btn"
+          aria-label="Attach file"
+          disabled={actionLoading}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <AttachIcon />
+        </button>
+        <Input
+          className="chat-composer-input"
+          placeholder="Message..."
+          value={chatInput}
+          onChange={(e) => setChatInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void sendMessage();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="chat-composer-btn chat-composer-btn--send"
+          aria-label="Send message"
+          disabled={actionLoading || !chatInput.trim()}
+          onClick={() => void sendMessage()}
+        >
+          <SendIcon />
+        </button>
+      </div>
     </div>
   );
 }

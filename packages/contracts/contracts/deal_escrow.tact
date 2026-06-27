@@ -28,6 +28,7 @@ contract DealEscrow {
     customerDeposited: Bool = false;
     executorDeposited: Bool = false;
     jettonEscrowBalance: Int as coins = 0;
+    jettonWallet: Address? = null;
 
     init(
         dealId: Int,
@@ -81,6 +82,34 @@ contract DealEscrow {
         );
     }
 
+    fun recordJettonWallet() {
+        if (self.jettonWallet == null) {
+            self.jettonWallet = sender();
+        }
+    }
+
+    fun sendJetton(to: Address, amount: Int) {
+        require(self.jettonWallet != null, "no jetton wallet");
+        require(amount > 0, "zero jetton");
+        require(self.jettonEscrowBalance >= amount, "insufficient jetton balance");
+        self.jettonEscrowBalance = self.jettonEscrowBalance - amount;
+        send(SendParameters{
+            to: self.jettonWallet!!,
+            value: ton("0.05"),
+            mode: SendPayGasSeparately,
+            bounce: true,
+            body: JettonTransfer{
+                queryId: 0,
+                amount: amount,
+                destination: to,
+                response_destination: myAddress(),
+                custom_payload: null,
+                forward_ton_amount: 1,
+                forward_payload: emptySlice(),
+            }.toCell(),
+        });
+    }
+
     fun releaseAllTonToExecutor() {
         let balance: Int = myBalance();
         let keep: Int = ton("0.01");
@@ -107,6 +136,25 @@ contract DealEscrow {
         }
     }
 
+    fun releaseAllJettonToExecutor() {
+        self.sendJetton(self.executor, self.escrowAmount);
+    }
+
+    fun splitJettonEscrow(customerAmount: Int, executorAmount: Int) {
+        if (customerAmount > 0) {
+            self.sendJetton(self.customer, customerAmount);
+        }
+        if (executorAmount > 0) {
+            self.sendJetton(self.executor, executorAmount);
+        }
+    }
+
+    fun refundCustomerJetton() {
+        if (self.jettonEscrowBalance > 0) {
+            self.sendJetton(self.customer, self.jettonEscrowBalance);
+        }
+    }
+
     receive(msg: CustomerDeposit) {
         self.requireCustomer();
         self.requireNotCompleted();
@@ -124,17 +172,12 @@ contract DealEscrow {
         require(self.status == STATUS_AWAITING_EXECUTOR, "bad status");
         require(self.customerDeposited, "customer not deposited");
         require(!self.executorDeposited, "already deposited");
+        require(self.currency == CURRENCY_TON, "jetton uses transfer");
 
         let deposit: Int = (self.escrowAmount * self.depositPercent) / 100;
         require(deposit > 0, "deposit zero");
-
-        if (self.currency == CURRENCY_TON) {
-            require(context().value >= deposit, "insufficient deposit");
-            sendTon(self.treasury, deposit, SendRemainingValue);
-        } else {
-            require(self.jettonEscrowBalance >= self.escrowAmount + deposit, "insufficient jetton");
-            self.jettonEscrowBalance = self.jettonEscrowBalance - deposit;
-        }
+        require(context().value >= deposit, "insufficient deposit");
+        sendTon(self.treasury, deposit, SendRemainingValue);
 
         self.executorDeposited = true;
         self.status = STATUS_ACTIVE;
@@ -164,6 +207,8 @@ contract DealEscrow {
         require(!self.disputed, "disputed");
         if (self.currency == CURRENCY_TON) {
             self.releaseAllTonToExecutor();
+        } else {
+            self.releaseAllJettonToExecutor();
         }
         self.status = STATUS_COMPLETED;
     }
@@ -186,6 +231,8 @@ contract DealEscrow {
         let customerAmount: Int = self.escrowAmount - execAmount;
         if (self.currency == CURRENCY_TON) {
             self.splitTonEscrow(customerAmount, execAmount);
+        } else {
+            self.splitJettonEscrow(customerAmount, execAmount);
         }
         self.status = STATUS_COMPLETED;
     }
@@ -211,6 +258,8 @@ contract DealEscrow {
 
         if (self.currency == CURRENCY_TON) {
             self.splitTonEscrow(refundAmount, execAmount);
+        } else {
+            self.splitJettonEscrow(refundAmount, execAmount);
         }
         self.status = STATUS_COMPLETED;
     }
@@ -235,6 +284,8 @@ contract DealEscrow {
         );
         if (self.currency == CURRENCY_TON) {
             self.releaseAllTonToExecutor();
+        } else {
+            self.releaseAllJettonToExecutor();
         }
         self.status = STATUS_COMPLETED;
     }
@@ -256,6 +307,8 @@ contract DealEscrow {
         );
         if (self.currency == CURRENCY_TON && self.customerDeposited) {
             self.refundCustomerTon();
+        } else if (self.currency == CURRENCY_JETTON && self.customerDeposited) {
+            self.refundCustomerJetton();
         }
         self.status = STATUS_CANCELLED;
     }
@@ -263,6 +316,7 @@ contract DealEscrow {
     receive(msg: JettonTransferNotification) {
         self.requireNotCompleted();
         require(self.currency == CURRENCY_JETTON, "not jetton deal");
+        self.recordJettonWallet();
 
         if (self.status == STATUS_AWAITING_CUSTOMER && !self.customerDeposited) {
             require(msg.sender == self.customer, "not customer jetton");
@@ -278,6 +332,7 @@ contract DealEscrow {
             let deposit: Int = (self.escrowAmount * self.depositPercent) / 100;
             require(msg.amount >= deposit, "insufficient jetton deposit");
             self.jettonEscrowBalance = self.jettonEscrowBalance + msg.amount;
+            self.sendJetton(self.treasury, deposit);
             self.executorDeposited = true;
             self.status = STATUS_ACTIVE;
         }
