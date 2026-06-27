@@ -1,14 +1,104 @@
-import { DealStatus } from '@dontrust/shared';
+import { Currency, DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useTonConnectUI } from '@tonconnect/ui-react';
 import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
 import { DealSummary } from '../../components/DealSummary';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
+import { isOnChainMode, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessAcceptance, isCustomer, isExecutor } from '../../lib/dealRoutes';
+import { nanoToTonString, releaseFullPayloadBase64, tonConnectValidUntil } from '../../lib/escrowMessages';
+
+function CustomerAcceptanceActions({
+  deal,
+  token,
+  dealId,
+  actionLoading,
+  partialAmount,
+  setPartialAmount,
+  runAction,
+  navigate,
+}: {
+  deal: import('@dontrust/shared').DealDto;
+  token: string;
+  dealId: string;
+  actionLoading: boolean;
+  partialAmount: string;
+  setPartialAmount: (v: string) => void;
+  runAction: (fn: () => Promise<void>) => Promise<void>;
+  navigate: (path: string) => void;
+}) {
+  const health = useHealth();
+  const [tonConnectUI] = useTonConnectUI();
+  const onChain = isOnChainMode(health, deal.escrowContractAddress);
+
+  const fullPayment = async () => {
+    if (onChain && deal.currency === Currency.TON && deal.escrowContractAddress) {
+      await tonConnectUI.sendTransaction({
+        validUntil: tonConnectValidUntil(),
+        messages: [
+          {
+            address: deal.escrowContractAddress,
+            amount: nanoToTonString(50_000_000n),
+            payload: releaseFullPayloadBase64(),
+          },
+        ],
+      });
+    }
+    await api.acceptance(token, dealId, { type: 'full' });
+  };
+
+  return (
+    <Section header="Customer acceptance">
+      <div className="section-body">
+        <Button stretched loading={actionLoading} onClick={() => void runAction(fullPayment)}>
+          {onChain ? 'Release full payment on-chain' : 'Full payment'}
+        </Button>
+        <Input
+          header="Lower amount (partial)"
+          type="number"
+          value={partialAmount}
+          onChange={(e) => setPartialAmount(e.target.value)}
+        />
+        <Button
+          stretched
+          mode="bezeled"
+          loading={actionLoading}
+          onClick={() =>
+            void runAction(async () => {
+              await api.acceptance(token, dealId, {
+                type: 'partial',
+                amount: partialAmount,
+              });
+            })
+          }
+        >
+          Propose lower amount
+        </Button>
+        <Button
+          stretched
+          mode="gray"
+          loading={actionLoading}
+          onClick={() =>
+            void runAction(async () => {
+              await api.openDispute(token, dealId, {
+                sliderPercent: 50,
+                reason: 'Quality rejection',
+              });
+              navigate(`/deals/${dealId}/dispute`);
+            })
+          }
+        >
+          Reject quality → dispute
+        </Button>
+      </div>
+    </Section>
+  );
+}
 
 export function DealAcceptancePage() {
   const { id } = useParams<{ id: string }>();
@@ -59,6 +149,10 @@ export function DealAcceptancePage() {
     }
   };
 
+  const showCustomerAcceptance =
+    customer &&
+    (deal.status === DealStatus.AWAITING_ACCEPTANCE || deal.status === DealStatus.GRACE_PERIOD);
+
   return (
     <div className="app-shell">
       <h1 className="page-title">Acceptance</h1>
@@ -66,62 +160,17 @@ export function DealAcceptancePage() {
 
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
 
-      {deal.status === DealStatus.AWAITING_ACCEPTANCE && customer && (
-        <Section header="Customer acceptance">
-          <div className="section-body">
-            <Button
-              stretched
-              loading={actionLoading}
-              onClick={() =>
-                void runAction(async () => {
-                  if (!token || !id) return;
-                  await api.acceptance(token, id, { type: 'full' });
-                })
-              }
-            >
-              Full payment
-            </Button>
-            <Input
-              header="Lower amount (partial)"
-              type="number"
-              value={partialAmount}
-              onChange={(e) => setPartialAmount(e.target.value)}
-            />
-            <Button
-              stretched
-              mode="bezeled"
-              loading={actionLoading}
-              onClick={() =>
-                void runAction(async () => {
-                  if (!token || !id) return;
-                  await api.acceptance(token, id, {
-                    type: 'partial',
-                    amount: partialAmount,
-                  });
-                })
-              }
-            >
-              Propose lower amount
-            </Button>
-            <Button
-              stretched
-              mode="gray"
-              loading={actionLoading}
-              onClick={() =>
-                void runAction(async () => {
-                  if (!token || !id) return;
-                  await api.openDispute(token, id, {
-                    sliderPercent: 50,
-                    reason: 'Quality rejection',
-                  });
-                  navigate(`/deals/${id}/dispute`);
-                })
-              }
-            >
-              Reject quality → dispute
-            </Button>
-          </div>
-        </Section>
+      {showCustomerAcceptance && token && id && (
+        <CustomerAcceptanceActions
+          deal={deal}
+          token={token}
+          dealId={id}
+          actionLoading={actionLoading}
+          partialAmount={partialAmount}
+          setPartialAmount={setPartialAmount}
+          runAction={runAction}
+          navigate={navigate}
+        />
       )}
 
       {deal.status === DealStatus.RENEGOTIATION && customer && (

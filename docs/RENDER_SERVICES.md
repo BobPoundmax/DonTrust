@@ -85,6 +85,8 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
      - `PLATFORM_TREASURY_ADDRESS` — receives executor deposit (N%); MVP: same as operator address
      - `PLATFORM_ORACLE_ADDRESS` — authorized in escrow contract; MVP: same as operator address
      - `ESCROW_FACTORY_ADDRESS` — deployed escrow/factory contract address (after deploy)
+     - Testnet reference: `kQBCItNFr2-CawBGjkns586L9ejQac5P3GagW6TAg7cgMlwC` (`packages/contracts/deployments/testnet.json`)
+     - `TONCENTER_API_KEY` — optional; reduces Toncenter rate limits for oracle sends
    - `OPENAI_API_KEY` — deprecated; optional legacy direct OpenAI
    - `ADMIN_TELEGRAM_IDS` — comma-separated numeric Telegram user IDs allowed to open admin (e.g. `123456789`)
    - `CORS_ORIGIN` — `https://dontrust-tma.onrender.com,https://dontrust-admin.onrender.com` (comma-separated)
@@ -122,6 +124,16 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
 4. Upload a photo/PDF in TMA chat → appears in archive topic; edit/delete message → `✏️ EDIT` / `🗑 DELETED` in topic
 5. Open dispute → evidence link/file; mock AI resolves automatically (~4s); bot DM to both parties
 6. Grace period deal → customer receives DM at −3 and −1 day (cron); auto-release DM when grace expires
+
+## Blockchain smoke test (testnet)
+
+1. Deploy factory if needed: `npm run contracts:deploy:testnet` (or use address in `packages/contracts/deployments/testnet.json`)
+2. On API env: set `ESCROW_FACTORY_ADDRESS`, `PLATFORM_WALLET_MNEMONIC`, `PLATFORM_TREASURY_ADDRESS`, `PLATFORM_ORACLE_ADDRESS` (MVP: same W5 address for treasury + oracle)
+3. Fund operator wallet with testnet TON (≥ 0.5 TON)
+4. Run `npm run check:blockchain` locally with the same env — expect `Signing configured: true` and wallet balance
+5. Set `MOCK_BLOCKCHAIN=false` on API → redeploy
+6. Create deal when executor is registered with wallet → verify `escrowContractAddress` on deal in API response
+7. Grace auto-release and admin dispute resolve send oracle messages (`TriggerAutoRelease`, `OracleResolve`) when contract address is set
 
 ---
 

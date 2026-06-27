@@ -12,7 +12,7 @@ import { NavLinks } from '../../components/NavLinks';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
-import { isCustomer, isExecutor } from '../../lib/dealRoutes';
+import { graceDaysRemaining, isCustomer, isExecutor } from '../../lib/dealRoutes';
 
 export function DealHubPage() {
   const { id } = useParams<{ id: string }>();
@@ -157,9 +157,64 @@ export function DealHubPage() {
         <Section header="Grace period">
           <div className="section-body">
             <p>
-              You have 7 days after the deadline to accept the result or open a dispute. After that,
-              escrow auto-releases to the executor.
+              {(() => {
+                const remaining = graceDaysRemaining(deal);
+                const daysLabel = deal.gracePeriodDays;
+                if (remaining !== null && remaining > 0) {
+                  return `${remaining} day${remaining === 1 ? '' : 's'} left in the ${daysLabel}-day grace window to accept the result or open a dispute. After that, escrow auto-releases to the executor.`;
+                }
+                return `You have ${daysLabel} days after the deadline to accept the result or open a dispute. After that, escrow auto-releases to the executor.`;
+              })()}
             </p>
+            {deal.resultNote && (
+              <Button stretched onClick={() => navigate(`/deals/${id}/acceptance`)}>
+                Review and accept
+              </Button>
+            )}
+            <Button
+              stretched
+              mode="bezeled"
+              loading={actionLoading}
+              onClick={() =>
+                void runAction(async () => {
+                  if (!token || !id) return;
+                  await api.openDispute(token, id, {
+                    sliderPercent: 40,
+                    reason: 'Opened during grace period',
+                  });
+                  navigate(`/deals/${id}/dispute`);
+                })
+              }
+            >
+              Open dispute
+            </Button>
+          </div>
+        </Section>
+      )}
+
+      {deal.status === DealStatus.AWAITING_ACCEPTANCE && customer && (
+        <Section header="Acceptance">
+          <div className="section-body">
+            <Button stretched onClick={() => navigate(`/deals/${id}/acceptance`)}>
+              Review and accept
+            </Button>
+            <Button
+              stretched
+              mode="bezeled"
+              loading={actionLoading}
+              onClick={() =>
+                void runAction(async () => {
+                  if (!token || !id) return;
+                  await api.openDispute(token, id, {
+                    sliderPercent: 40,
+                    reason: 'Opened before deadline',
+                  });
+                  navigate(`/deals/${id}/dispute`);
+                })
+              }
+            >
+              Open dispute
+            </Button>
           </div>
         </Section>
       )}

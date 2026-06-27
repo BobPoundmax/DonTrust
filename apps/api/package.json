@@ -12,12 +12,15 @@
     "db:push": "prisma db push",
     "db:deploy": "prisma migrate deploy",
     "check:openrouter": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts",
-    "check:openrouter:render": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts --from-render"
+    "check:openrouter:render": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts --from-render",
+    "check:blockchain": "npm run build -w @dontrust/shared && tsx src/scripts/check-blockchain.ts"
   },
   "dependencies": {
     "@dontrust/shared": "*",
     "@hono/node-server": "^1.14.4",
     "@prisma/client": "^6.9.0",
+    "@ton/crypto": "^3.3.0",
+    "@ton/ton": "^16.2.2",
     "hono": "^4.7.11",
     "jose": "^6.0.11"
   },

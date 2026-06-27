@@ -1,6 +1,6 @@
 import { DealStatus, type DealDto } from '@dontrust/shared';
 import { paymentPercent } from './dealAmounts';
-import { isCustomer, isExecutor } from './dealRoutes';
+import { graceDaysRemaining, isCustomer, isExecutor } from './dealRoutes';
 
 export type TimelineVariant = 'trunk' | 'branch' | 'negative';
 
@@ -130,7 +130,7 @@ const BRANCH_STEPS: TimelineStepDef[] = [
   },
   {
     key: 'grace',
-    label: 'Grace period',
+    label: (d) => `Grace period (${d.gracePeriodDays}d)`,
     variant: 'branch',
     insertBefore: 'paid',
     showWhen: (d) => d.status === DealStatus.GRACE_PERIOD,
@@ -200,11 +200,16 @@ export function buildTimelineHint(deal: DealDto, userId: string | undefined): st
   }
 
   if (deal.status === DealStatus.GRACE_PERIOD) {
+    const days = deal.gracePeriodDays;
     if (customer) {
-      return '7 days to accept or dispute before auto-release to the executor.';
+      const remaining = graceDaysRemaining(deal);
+      if (remaining !== null && remaining > 0) {
+        return `${remaining} day${remaining === 1 ? '' : 's'} left to accept or dispute before auto-release.`;
+      }
+      return `${days} day window to accept or dispute before auto-release to the executor.`;
     }
     if (executor) {
-      return 'Waiting for customer acceptance.';
+      return 'Waiting for customer acceptance or dispute resolution.';
     }
   }
 

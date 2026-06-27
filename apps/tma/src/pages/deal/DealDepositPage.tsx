@@ -1,23 +1,95 @@
-import { DealStatus } from '@dontrust/shared';
-import { useEffect } from 'react';
+import { Currency, DealStatus } from '@dontrust/shared';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
+import { useTonConnectUI } from '@tonconnect/ui-react';
 import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealSummary } from '../../components/DealSummary';
 import { useWalletConnected, WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
+import { isOnChainMode, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessDeposit } from '../../lib/dealRoutes';
+import {
+  amountToNano,
+  customerDepositPayloadBase64,
+  depositPercentAmount,
+  executorDepositPayloadBase64,
+  nanoToTonString,
+  tonConnectValidUntil,
+} from '../../lib/escrowMessages';
 
 export function DealDepositPage() {
   const { id } = useParams<{ id: string }>();
   const { token, user } = useAuth();
   const walletConnected = useWalletConnected();
+  const health = useHealth();
+  const [tonConnectUI] = useTonConnectUI();
   const { deal, setDeal, loading, error, refetch } = useDeal(id);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const hubPath = `/deals/${id}`;
 
   useTelegramBackButton(hubPath);
+
+  const lockDeposit = useCallback(async () => {
+    if (!token || !id || !deal) return;
+    setActionLoading(true);
+    setActionError(null);
+    try {
+      const onChain = isOnChainMode(health, deal.escrowContractAddress);
+      const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+
+      if (onChain && deal.currency === Currency.TON && deal.escrowContractAddress) {
+        if (isEscrow) {
+          const escrowNano = amountToNano(deal.amount);
+          const gasNano = 50_000_000n;
+          const result = await tonConnectUI.sendTransaction({
+            validUntil: tonConnectValidUntil(),
+            messages: [
+              {
+                address: deal.escrowContractAddress,
+                amount: nanoToTonString(escrowNano + gasNano),
+                payload: customerDepositPayloadBase64(),
+              },
+            ],
+          });
+          const d = await api.confirmCustomerDeposit(token, id, { txHash: result.boc });
+          setDeal(d);
+        } else {
+          const depositNano = depositPercentAmount(deal.amount, deal.depositPercent);
+          const gasNano = 50_000_000n;
+          const result = await tonConnectUI.sendTransaction({
+            validUntil: tonConnectValidUntil(),
+            messages: [
+              {
+                address: deal.escrowContractAddress,
+                amount: nanoToTonString(depositNano + gasNano),
+                payload: executorDepositPayloadBase64(),
+              },
+            ],
+          });
+          const d = await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
+          setDeal(d);
+        }
+      } else if (onChain && deal.currency === Currency.USDT) {
+        setActionError('USDT on-chain deposits are not available yet. Use TON or mock mode.');
+      } else if (onChain && !deal.escrowContractAddress) {
+        setActionError('Escrow contract is not deployed yet. Wait for executor wallet setup.');
+      } else {
+        const d = isEscrow
+          ? await api.customerDeposit(token, id)
+          : await api.executorDeposit(token, id);
+        setDeal(d);
+      }
+      await refetch();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Deposit failed');
+    } finally {
+      setActionLoading(false);
+    }
+  }, [deal, health, id, refetch, setDeal, token, tonConnectUI]);
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
@@ -28,22 +100,21 @@ export function DealDepositPage() {
     }
 
     const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
-    mainButton.setText(isEscrow ? 'Lock escrow' : `Lock deposit (${deal.depositPercent}%)`);
+    const onChain = isOnChainMode(health, deal.escrowContractAddress);
+    mainButton.setText(
+      onChain
+        ? isEscrow
+          ? 'Send escrow'
+          : 'Send deposit'
+        : isEscrow
+          ? 'Lock escrow'
+          : `Lock deposit (${deal.depositPercent}%)`,
+    );
     mainButton.show();
 
     const onClick = () => {
-      if (!token || !id || !walletConnected) return;
-      void (async () => {
-        mainButton.showProgress();
-        try {
-          const d = isEscrow
-            ? await api.customerDeposit(token, id)
-            : await api.executorDeposit(token, id);
-          setDeal(d);
-        } finally {
-          mainButton.hideProgress();
-        }
-      })();
+      if (!walletConnected) return;
+      void lockDeposit();
     };
 
     mainButton.onClick(onClick);
@@ -51,7 +122,7 @@ export function DealDepositPage() {
       mainButton.offClick(onClick);
       mainButton.hide();
     };
-  }, [deal, id, setDeal, token, user?.id, walletConnected]);
+  }, [deal, health, lockDeposit, user?.id, walletConnected]);
 
   if (loading) {
     return (
@@ -74,18 +145,10 @@ export function DealDepositPage() {
   }
 
   const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+  const onChain = isOnChainMode(health, deal.escrowContractAddress);
   const depositAmount = isEscrow
     ? `${deal.amount} ${deal.currency}`
     : `${deal.depositPercent}% of ${deal.amount} ${deal.currency}`;
-
-  const lockDeposit = async () => {
-    if (!token || !id) return;
-    const d = isEscrow
-      ? await api.customerDeposit(token, id)
-      : await api.executorDeposit(token, id);
-    setDeal(d);
-    await refetch();
-  };
 
   return (
     <div className="app-shell">
@@ -94,15 +157,27 @@ export function DealDepositPage() {
       <DealSummary deal={deal} />
 
       <Section header={isEscrow ? 'Customer escrow' : 'Platform deposit'}>
-        <p>{isEscrow ? 'Amount to lock:' : 'Deposit due:'} {depositAmount}</p>
+        <p>
+          {isEscrow ? 'Amount to lock:' : 'Deposit due:'} {depositAmount}
+        </p>
+        {onChain && deal.escrowContractAddress && (
+          <p className="hint-text">Escrow contract: {deal.escrowContractAddress}</p>
+        )}
         {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
-        {error && <p className="error-text">{error}</p>}
+        {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
         <Button
           stretched
           disabled={!walletConnected}
-          onClick={() => void lockDeposit().catch((e) => console.error(e))}
+          loading={actionLoading}
+          onClick={() => void lockDeposit()}
         >
-          {isEscrow ? 'Mock lock escrow' : `Mock lock deposit (${deal.depositPercent}%)`}
+          {onChain
+            ? isEscrow
+              ? 'Send escrow on-chain'
+              : 'Send deposit on-chain'
+            : isEscrow
+              ? 'Mock lock escrow'
+              : `Mock lock deposit (${deal.depositPercent}%)`}
         </Button>
       </Section>
     </div>

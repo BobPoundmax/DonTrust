@@ -41,6 +41,8 @@ model Deal {
   resultNote       String?  @map("result_note")
   resultUrl        String?  @map("result_url")
   graceStartedAt           DateTime? @map("grace_started_at")
+  escrowContractAddress    String?   @map("escrow_contract_address")
+  onChainDealId            String?   @map("on_chain_deal_id")
   archiveForumChatId       String?   @map("archive_forum_chat_id")
   archiveThreadId          Int?      @map("archive_thread_id")
   archiveTopicCreatedAt    DateTime? @map("archive_topic_created_at")

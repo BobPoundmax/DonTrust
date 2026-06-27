@@ -41,6 +41,9 @@ export function canAccessAcceptance(deal: DealDto, userId: string | undefined): 
   if (deal.status === DealStatus.AWAITING_ACCEPTANCE) {
     return isCustomer(deal, userId);
   }
+  if (deal.status === DealStatus.GRACE_PERIOD) {
+    return isCustomer(deal, userId) && Boolean(deal.resultNote);
+  }
   if (deal.status === DealStatus.RENEGOTIATION) {
     return isCustomer(deal, userId) || isExecutor(deal, userId);
   }
@@ -52,7 +55,20 @@ export function canAccessDispute(deal: DealDto): boolean {
 }
 
 export function canOpenDispute(deal: DealDto): boolean {
-  return deal.status === DealStatus.ACTIVE;
+  return (
+    deal.status === DealStatus.ACTIVE ||
+    deal.status === DealStatus.AWAITING_ACCEPTANCE ||
+    deal.status === DealStatus.GRACE_PERIOD
+  );
+}
+
+export function graceDaysRemaining(deal: DealDto): number | null {
+  if (!deal.graceStartedAt) return null;
+  const graceMs = deal.gracePeriodDays * 86400000;
+  const endsAt = new Date(deal.graceStartedAt).getTime() + graceMs;
+  const remainingMs = endsAt - Date.now();
+  if (remainingMs <= 0) return 0;
+  return Math.ceil(remainingMs / 86400000);
 }
 
 export function isTerminalStatus(deal: DealDto): boolean {

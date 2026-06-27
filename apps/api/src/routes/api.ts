@@ -25,6 +25,8 @@ import {
   addDisputeEvidence,
   appealDispute,
   cancelDeal,
+  confirmCustomerDeposit,
+  confirmExecutorDeposit,
   createDeal,
   deleteMessage,
   editMessage,
@@ -165,6 +167,12 @@ app.post('/deals/:id/deposits/customer', async (c) => {
   return c.json(deal);
 });
 
+app.post('/deals/:id/deposits/customer/confirm', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as import('@dontrust/shared').DepositConfirmRequest;
+  const deal = await confirmCustomerDeposit(c.req.param('id'), c.get('userId'), body);
+  return c.json(deal);
+});
+
 app.post('/deals/:id/accept', async (c) => {
   const deal = await acceptDeal(c.req.param('id'), c.get('userId'));
   return c.json(deal);
@@ -172,6 +180,12 @@ app.post('/deals/:id/accept', async (c) => {
 
 app.post('/deals/:id/deposits/executor', async (c) => {
   const deal = await mockExecutorDeposit(c.req.param('id'), c.get('userId'));
+  return c.json(deal);
+});
+
+app.post('/deals/:id/deposits/executor/confirm', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as import('@dontrust/shared').DepositConfirmRequest;
+  const deal = await confirmExecutorDeposit(c.req.param('id'), c.get('userId'), body);
   return c.json(deal);
 });
 

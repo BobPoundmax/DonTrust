@@ -62,6 +62,9 @@ export interface DealDto {
   currency: Currency;
   deadline: string;
   depositPercent: number;
+  gracePeriodDays: number;
+  graceStartedAt: string | null;
+  escrowContractAddress: string | null;
   executorUsername: string;
   customerId: string;
   executorId: string | null;
@@ -133,6 +136,10 @@ export interface DisputeDto {
 export interface PlatformSettingsDto {
   depositPercent: number;
   gracePeriodDays: number;
+}
+
+export interface DepositConfirmRequest {
+  txHash?: string;
 }
 
 export interface AdminAiStuckDisputeItem {

@@ -57,6 +57,11 @@ services:
         sync: false
       - key: ESCROW_FACTORY_ADDRESS
         sync: false
+      # Testnet default from packages/contracts/deployments/testnet.json — override in Dashboard if redeployed
+      # - key: ESCROW_FACTORY_ADDRESS
+      #   value: kQBCItNFr2-CawBGjkns586L9ejQac5P3GagW6TAg7cgMlwC
+      - key: TONCENTER_API_KEY
+        sync: false
 
   - type: web
     name: dontrust-tma

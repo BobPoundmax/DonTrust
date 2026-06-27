@@ -1,0 +1,81 @@
+import { Address, Cell, Slice } from '@ton/core';
+import { createTonClient } from './tonWallet.js';
+
+export const STATUS_COMPLETED = 6n;
+
+export interface ParsedDealEscrowState {
+  customerDeposited: boolean;
+  executorDeposited: boolean;
+  status: bigint;
+  currency: bigint;
+  escrowAmount: bigint;
+  depositPercent: bigint;
+}
+
+function parseStorageLayout(slice: Slice): ParsedDealEscrowState {
+  const sc0 = slice;
+  sc0.loadUintBig(64);
+  sc0.loadAddress();
+  sc0.loadAddress();
+  sc0.loadAddress();
+  const sc1 = sc0.loadRef().beginParse();
+  sc1.loadAddress();
+  sc1.loadAddress();
+  const escrowAmount = sc1.loadCoins();
+  const depositPercent = sc1.loadUintBig(8);
+  sc1.loadUintBig(32);
+  sc1.loadUintBig(32);
+  const currency = sc1.loadUintBig(8);
+  const status = sc1.loadUintBig(8);
+  sc1.loadBit();
+  sc1.loadBit();
+  const customerDeposited = sc1.loadBit();
+  const executorDeposited = sc1.loadBit();
+  sc1.loadCoins();
+  return {
+    customerDeposited,
+    executorDeposited,
+    status,
+    currency,
+    escrowAmount,
+    depositPercent,
+  };
+}
+
+export function parseDealEscrowData(data: Cell): ParsedDealEscrowState | null {
+  try {
+    const slice = data.beginParse();
+    if (slice.remainingBits >= 1 && slice.preloadUint(1) === 0) {
+      slice.loadUint(1);
+    }
+    return parseStorageLayout(slice);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDealEscrowState(
+  escrowContractAddress: string,
+): Promise<ParsedDealEscrowState | null> {
+  const client = createTonClient();
+  const address = Address.parse(escrowContractAddress);
+  const state = await client.getContractState(address);
+  if (state.state !== 'active' || !state.data) return null;
+  const dataCell = Cell.fromBoc(Buffer.from(state.data))[0];
+  return parseDealEscrowData(dataCell);
+}
+
+export async function pollDealEscrowState(
+  escrowContractAddress: string,
+  predicate: (state: ParsedDealEscrowState) => boolean,
+  timeoutMs = 90_000,
+  intervalMs = 3_000,
+): Promise<ParsedDealEscrowState | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = await fetchDealEscrowState(escrowContractAddress);
+    if (state && predicate(state)) return state;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return null;
+}

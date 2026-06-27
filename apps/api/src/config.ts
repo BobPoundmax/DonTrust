@@ -57,6 +57,11 @@ export const config = {
   platformTreasuryAddress: process.env.PLATFORM_TREASURY_ADDRESS ?? '',
   platformOracleAddress: process.env.PLATFORM_ORACLE_ADDRESS ?? '',
   escrowFactoryAddress: process.env.ESCROW_FACTORY_ADDRESS ?? '',
+  toncenterApiKey: process.env.TONCENTER_API_KEY ?? '',
+  usdtJettonMaster:
+    process.env.USDT_JETTON_MASTER ??
+    process.env.VITE_USDT_JETTON_MASTER ??
+    'kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy',
 };
 
 export function setTelegramBotUsername(username: string): void {

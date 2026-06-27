@@ -18,6 +18,7 @@ import {
 import { prisma } from '../db.js';
 import { DealStatus } from '@dontrust/shared';
 import { notifyAdminResolved } from './notifications.js';
+import { resolveOnChainDispute } from './blockchain/index.js';
 
 export async function listAdminDisputes(): Promise<AdminDisputeListItem[]> {
   const disputes = await prisma.dispute.findMany({
@@ -126,6 +127,12 @@ export async function adminResolveDispute(
 
   const releaseToExecutor = deal.amount.mul(100 - refundPercent).div(100);
   const wallet = deal.executor?.walletAddress ?? 'unknown';
+  let txHash = mockTxHash();
+  const onChainTx = await resolveOnChainDispute(
+    { id: deal.id, escrowContractAddress: deal.escrowContractAddress ?? null },
+    refundPercent,
+  );
+  if (onChainTx) txHash = onChainTx;
 
   const updated = await prisma.$transaction(async (tx) => {
     await tx.dispute.update({
@@ -142,7 +149,7 @@ export async function adminResolveDispute(
       data: {
         dealId: deal.id,
         type: 'release_partial',
-        mockTxHash: mockTxHash(),
+        mockTxHash: txHash,
         walletAddress: wallet,
         amount: releaseToExecutor,
       },
@@ -173,6 +180,7 @@ export async function executeDisputeRelease(
   deal: {
     id: string;
     amount: Decimal;
+    escrowContractAddress?: string | null;
     executor: { walletAddress: string | null } | null;
   },
   refundPercent: number,
@@ -180,12 +188,18 @@ export async function executeDisputeRelease(
 ) {
   const releaseToExecutor = deal.amount.mul(100 - refundPercent).div(100);
   const wallet = deal.executor?.walletAddress ?? 'unknown';
+  let txHash = mockTxHash();
+  const onChainTx = await resolveOnChainDispute(
+    { id: deal.id, escrowContractAddress: deal.escrowContractAddress ?? null },
+    refundPercent,
+  );
+  if (onChainTx) txHash = onChainTx;
 
   await tx.mockTransaction.create({
     data: {
       dealId: deal.id,
       type: 'release_partial',
-      mockTxHash: mockTxHash(),
+      mockTxHash: txHash,
       walletAddress: wallet,
       amount: releaseToExecutor,
     },

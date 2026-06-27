@@ -826,3 +826,5 @@ _Unresolved items for future sessions._
 | 2026-06-26 | Demo MVP: archive v2 (files, edit/delete, lazy summary, retention), bot notifications, AI moderator, dispute evidence + auto mock AI (ADR-0013) |
 | 2026-06-26 | OpenRouter AI arbiters (tiered Compact/Standard/Premium), ai_platform_config, admin AI settings (ADR-0014) |
 | 2026-06-27 | TON escrow contracts: Tact Factory+DealEscrow, auto-release oracle guards, admin grace period, cancel/partial rules (ADR-0015) |
+| 2026-06-27 | Grace period end-to-end (API cron fixes, TMA accept/dispute in grace, dynamic countdown); API↔TON bridge scaffold (escrow deploy, oracle auto-release/resolve) |
+| 2026-06-27 | On-chain deposits and release: TON Connect CustomerDeposit/ExecutorDeposit/ReleaseFull, API confirm + contract state verify, oracle ReleasePartial |

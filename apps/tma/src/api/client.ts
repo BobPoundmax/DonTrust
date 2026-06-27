@@ -69,6 +69,17 @@ export const api = {
       token,
     }),
 
+  confirmCustomerDeposit: (
+    token: string,
+    id: string,
+    body?: import('@dontrust/shared').DepositConfirmRequest,
+  ) =>
+    request<import('@dontrust/shared').DealDto>(`/deals/${id}/deposits/customer/confirm`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify(body ?? {}),
+    }),
+
   acceptDeal: (token: string, id: string) =>
     request<import('@dontrust/shared').DealDto>(`/deals/${id}/accept`, {
       method: 'POST',
@@ -79,6 +90,17 @@ export const api = {
     request<import('@dontrust/shared').DealDto>(`/deals/${id}/deposits/executor`, {
       method: 'POST',
       token,
+    }),
+
+  confirmExecutorDeposit: (
+    token: string,
+    id: string,
+    body?: import('@dontrust/shared').DepositConfirmRequest,
+  ) =>
+    request<import('@dontrust/shared').DealDto>(`/deals/${id}/deposits/executor/confirm`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify(body ?? {}),
     }),
 
   cancelDeal: (token: string, id: string) =>

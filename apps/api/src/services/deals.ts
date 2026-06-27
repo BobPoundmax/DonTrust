@@ -3,6 +3,7 @@ import {
   DisputeStatus,
   type AcceptanceRequest,
   type CreateDealRequest,
+  type DepositConfirmRequest,
   type MockAiResult,
   type OpenDisputeRequest,
 } from '@dontrust/shared';
@@ -13,6 +14,7 @@ import { config, isOpenRouterConfigured } from '../config.js';
 import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
+import { tryDeployDealEscrow, triggerOnChainAutoRelease, usesOnChainEscrow, verifyCustomerDepositOnChain, verifyExecutorDepositOnChain, verifyReleaseCompleteOnChain, releaseOnChainPartial, amountToNano } from './blockchain/index.js';
 import {
   depositAmount,
   mockTxHash,
@@ -199,6 +201,8 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
     include: { customer: true, executor: true },
   });
 
+  await tryDeployDealEscrow(deal);
+
   return enrichDealDto(deal);
 }
 
@@ -254,6 +258,105 @@ export async function mockCustomerDeposit(dealId: string, userId: string) {
   return enrichDealDto(updated);
 }
 
+export async function confirmCustomerDeposit(
+  dealId: string,
+  userId: string,
+  _body?: DepositConfirmRequest,
+) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.customerId !== userId) {
+    throw new HTTPException(403, { message: 'Only customer can deposit escrow' });
+  }
+  if (deal.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+    throw new HTTPException(400, { message: 'Invalid deal status for customer deposit' });
+  }
+
+  if (!usesOnChainEscrow(deal)) {
+    return mockCustomerDeposit(dealId, userId);
+  }
+
+  if (deal.currency !== 'TON') {
+    throw new HTTPException(400, {
+      message: 'On-chain customer deposit is TON-only for now; use mock mode for USDT',
+    });
+  }
+  if (!deal.escrowContractAddress) {
+    throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
+  }
+
+  const verified = await verifyCustomerDepositOnChain(deal);
+  if (!verified) {
+    throw new HTTPException(408, { message: 'On-chain deposit not confirmed yet' });
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const wallet = requireWallet(user);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await recordMockTx(deal.id, 'customer_escrow', wallet, deal.amount);
+    return tx.deal.update({
+      where: { id: deal.id },
+      data: { status: DealStatus.AWAITING_EXECUTOR },
+      include: { customer: true, executor: true },
+    });
+  });
+
+  void notifyDealInvite(updated.executorUsername, updated.title, updated.id).catch((err) =>
+    console.error('[notify] invite after deposit', err),
+  );
+
+  return enrichDealDto(updated);
+}
+
+export async function confirmExecutorDeposit(
+  dealId: string,
+  userId: string,
+  _body?: DepositConfirmRequest,
+) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.executorId !== userId) {
+    throw new HTTPException(403, { message: 'Only executor can deposit' });
+  }
+  if (deal.status !== DealStatus.AWAITING_EXECUTOR_DEPOSIT) {
+    throw new HTTPException(400, { message: 'Invalid deal status for executor deposit' });
+  }
+
+  if (!usesOnChainEscrow(deal)) {
+    return mockExecutorDeposit(dealId, userId);
+  }
+
+  if (deal.currency !== 'TON') {
+    throw new HTTPException(400, {
+      message: 'On-chain executor deposit is TON-only for now; use mock mode for USDT',
+    });
+  }
+  if (!deal.escrowContractAddress) {
+    throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
+  }
+
+  const verified = await verifyExecutorDepositOnChain(deal);
+  if (!verified) {
+    throw new HTTPException(408, { message: 'On-chain deposit not confirmed yet' });
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const wallet = requireWallet(user);
+  const deposit = depositAmount(deal.amount, deal.depositPercent);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await recordMockTx(deal.id, 'executor_deposit', wallet, deposit);
+    return tx.deal.update({
+      where: { id: deal.id },
+      data: { status: DealStatus.ACTIVE },
+      include: { customer: true, executor: true },
+    });
+  });
+
+  void ensureArchiveTopic(updated.id).catch((err) => console.error('[archive]', err));
+
+  return toDealDto(updated);
+}
+
 export async function acceptDeal(dealId: string, userId: string) {
   const deal = await getDealForUser(dealId, userId);
   if (deal.status !== DealStatus.AWAITING_EXECUTOR) {
@@ -274,6 +377,8 @@ export async function acceptDeal(dealId: string, userId: string) {
     },
     include: { customer: true, executor: true },
   });
+
+  await tryDeployDealEscrow(updated);
 
   return toDealDto(updated);
 }
@@ -578,12 +683,27 @@ export async function processAcceptance(
   }
   if (
     deal.status !== DealStatus.AWAITING_ACCEPTANCE &&
-    deal.status !== DealStatus.RENEGOTIATION
+    deal.status !== DealStatus.RENEGOTIATION &&
+    deal.status !== DealStatus.GRACE_PERIOD
   ) {
     throw new HTTPException(400, { message: 'Deal is not awaiting acceptance' });
   }
 
   if (body.type === 'full') {
+    if (usesOnChainEscrow(deal)) {
+      if (deal.currency !== 'TON') {
+        throw new HTTPException(400, {
+          message: 'On-chain release is TON-only for now',
+        });
+      }
+      const verified = await verifyReleaseCompleteOnChain(deal);
+      if (!verified) {
+        throw new HTTPException(408, {
+          message: 'On-chain release not confirmed yet — send ReleaseFull from your wallet first',
+        });
+      }
+    }
+
     const customer = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const wallet = deal.executor?.walletAddress ?? customer.walletAddress ?? 'unknown';
 
@@ -643,12 +763,28 @@ export async function executorAgreeRenegotiation(dealId: string, userId: string)
   }
 
   const wallet = deal.executor?.walletAddress ?? 'unknown';
+  let txHash = mockTxHash();
+  if (usesOnChainEscrow(deal)) {
+    if (deal.currency !== 'TON') {
+      throw new HTTPException(400, { message: 'On-chain partial release is TON-only for now' });
+    }
+    const onChainTx = await releaseOnChainPartial(deal, amountToNano(deal.agreedAmount));
+    if (!onChainTx) {
+      throw new HTTPException(500, { message: 'On-chain partial release failed' });
+    }
+    txHash = onChainTx;
+    const verified = await verifyReleaseCompleteOnChain(deal);
+    if (!verified) {
+      throw new HTTPException(408, { message: 'On-chain partial release not confirmed yet' });
+    }
+  }
+
   const updated = await prisma.$transaction(async (tx) => {
     await tx.mockTransaction.create({
       data: {
         dealId: deal.id,
         type: 'release_partial',
-        mockTxHash: mockTxHash(),
+        mockTxHash: txHash,
         walletAddress: wallet,
         amount: deal.agreedAmount,
       },
@@ -909,28 +1045,23 @@ export async function processGracePeriodTransitions() {
   const now = new Date();
   const deals = await prisma.deal.findMany({
     where: {
+      graceStartedAt: null,
+      deadline: { lt: now },
       OR: [
-        {
-          status: DealStatus.ACTIVE,
-          deadline: { lt: now },
-          resultNote: null,
-        },
-        {
-          status: DealStatus.AWAITING_ACCEPTANCE,
-          deadline: { lt: now },
-        },
+        { status: DealStatus.ACTIVE },
+        { status: DealStatus.AWAITING_ACCEPTANCE },
       ],
     },
     include: { executor: true },
   });
 
+  let graceStarted = 0;
   for (const deal of deals) {
-    if (deal.status === DealStatus.ACTIVE && !deal.graceStartedAt) {
-      await prisma.deal.update({
-        where: { id: deal.id },
-        data: { status: DealStatus.GRACE_PERIOD, graceStartedAt: now },
-      });
-    }
+    await prisma.deal.update({
+      where: { id: deal.id },
+      data: { status: DealStatus.GRACE_PERIOD, graceStartedAt: now },
+    });
+    graceStarted += 1;
   }
 
   const graceDeals = await prisma.deal.findMany({
@@ -938,22 +1069,31 @@ export async function processGracePeriodTransitions() {
       status: DealStatus.GRACE_PERIOD,
       graceStartedAt: { not: null },
     },
-    include: { executor: true, customer: true },
+    include: { executor: true, customer: true, dispute: true },
   });
 
   let autoReleased = 0;
   for (const deal of graceDeals) {
     if (!deal.graceStartedAt) continue;
+    if (!deal.resultNote) continue;
+    if (deal.dispute) continue;
     const graceMs = deal.gracePeriodDays * 86400000;
     const graceEndsAt = deal.graceStartedAt.getTime() + graceMs;
     if (graceEndsAt > now.getTime()) continue;
     const wallet = deal.executor?.walletAddress ?? 'unknown';
+    let txHash = mockTxHash();
+    try {
+      const onChainTx = await triggerOnChainAutoRelease(deal);
+      if (onChainTx) txHash = onChainTx;
+    } catch {
+      continue;
+    }
     await prisma.$transaction(async (tx) => {
       await tx.mockTransaction.create({
         data: {
           dealId: deal.id,
           type: 'auto_release',
-          mockTxHash: mockTxHash(),
+          mockTxHash: txHash,
           walletAddress: wallet,
           amount: deal.amount,
         },
@@ -971,7 +1111,7 @@ export async function processGracePeriodTransitions() {
     autoReleased += 1;
   }
 
-  return { graceStarted: deals.length, autoReleased };
+  return { graceStarted, autoReleased };
 }
 
 export async function listMockTransactions(dealId: string, userId: string) {

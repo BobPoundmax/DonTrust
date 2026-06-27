@@ -17,7 +17,8 @@
     "contracts:deploy:testnet": "npm run deploy:testnet -w @dontrust/contracts",
     "contracts:deploy:testnet:render": "npm run deploy:testnet:render -w @dontrust/contracts",
     "check:openrouter": "npm run check:openrouter -w @dontrust/api",
-    "check:openrouter:render": "npm run check:openrouter:render -w @dontrust/api"
+    "check:openrouter:render": "npm run check:openrouter:render -w @dontrust/api",
+    "check:blockchain": "npm run check:blockchain -w @dontrust/api"
   },
   "devDependencies": {
     "turbo": "^2.5.4",
@@ -26,5 +27,8 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "npm@10.9.2"
+  "packageManager": "npm@10.9.2",
+  "dependencies": {
+    "@ton/core": "~0.63.0"
+  }
 }
