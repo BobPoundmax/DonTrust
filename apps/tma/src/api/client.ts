@@ -63,12 +63,6 @@ export const api = {
   getDeal: (token: string, id: string) =>
     request<import('@dontrust/shared').DealDto>(`/deals/${id}`, { token }),
 
-  customerDeposit: (token: string, id: string) =>
-    request<import('@dontrust/shared').DealDto>(`/deals/${id}/deposits/customer`, {
-      method: 'POST',
-      token,
-    }),
-
   confirmCustomerDeposit: (
     token: string,
     id: string,
@@ -86,12 +80,6 @@ export const api = {
       token,
     }),
 
-  executorDeposit: (token: string, id: string) =>
-    request<import('@dontrust/shared').DealDto>(`/deals/${id}/deposits/executor`, {
-      method: 'POST',
-      token,
-    }),
-
   confirmExecutorDeposit: (
     token: string,
     id: string,
@@ -101,6 +89,12 @@ export const api = {
       method: 'POST',
       token,
       body: JSON.stringify(body ?? {}),
+    }),
+
+  retryEscrowDeploy: (token: string, id: string) =>
+    request<import('@dontrust/shared').DealDto>(`/deals/${id}/escrow/retry`, {
+      method: 'POST',
+      token,
     }),
 
   cancelDeal: (token: string, id: string) =>

@@ -40,13 +40,12 @@ import {
   listInvites,
   listMessages,
   listMockTransactions,
-  mockCustomerDeposit,
-  mockExecutorDeposit,
   mockResolveDispute,
   openDispute,
   postMessage,
   postMessageWithAttachment,
   processAcceptance,
+  retryDealEscrowDeploy,
   updateWallet,
   uploadResult,
   upsertUserFromTelegram,
@@ -163,8 +162,9 @@ app.get('/deals/:id', async (c) => {
 });
 
 app.post('/deals/:id/deposits/customer', async (c) => {
-  const deal = await mockCustomerDeposit(c.req.param('id'), c.get('userId'));
-  return c.json(deal);
+  throw new HTTPException(410, {
+    message: 'Use POST /deals/:id/deposits/customer/confirm',
+  });
 });
 
 app.post('/deals/:id/deposits/customer/confirm', async (c) => {
@@ -179,13 +179,19 @@ app.post('/deals/:id/accept', async (c) => {
 });
 
 app.post('/deals/:id/deposits/executor', async (c) => {
-  const deal = await mockExecutorDeposit(c.req.param('id'), c.get('userId'));
-  return c.json(deal);
+  throw new HTTPException(410, {
+    message: 'Use POST /deals/:id/deposits/executor/confirm',
+  });
 });
 
 app.post('/deals/:id/deposits/executor/confirm', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as import('@dontrust/shared').DepositConfirmRequest;
   const deal = await confirmExecutorDeposit(c.req.param('id'), c.get('userId'), body);
+  return c.json(deal);
+});
+
+app.post('/deals/:id/escrow/retry', async (c) => {
+  const deal = await retryDealEscrowDeploy(c.req.param('id'), c.get('userId'));
   return c.json(deal);
 });
 

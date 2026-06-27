@@ -336,7 +336,7 @@ Terminal statuses (`completed`, `cancelled`) — только summary, без ac
 
 ### Sub-routes
 
-- **Deposit** — сумма, валюта, WalletBar; mock/real lock escrow или executor deposit (N%).
+- **Deposit** — сумма, валюта, WalletBar; lock escrow или executor deposit (N%). Режим mock/real — только `MOCK_BLOCKCHAIN` на API; UI без упоминания mock.
 - **Chat** — full-height scroll, bubbles, polling; input вне scroll.
 - **Deliver** — result note + URL; submit → `awaiting_acceptance`.
 - **Acceptance** — full payment, propose lower amount, reject → dispute (customer); agree / dispute slider (executor).
@@ -830,4 +830,4 @@ _Unresolved items for future sessions._
 | 2026-06-27 | TON escrow contracts: Tact Factory+DealEscrow, auto-release oracle guards, admin grace period, cancel/partial rules (ADR-0015) |
 | 2026-06-27 | Real testnet TON + USDT: currency-aware chain units (shared), jetton release in DealEscrow, TMA jetton deposits via TonConnect, API on-chain confirm for USDT; redeploy factory required after contract update |
 | 2026-06-27 | Grace period end-to-end (API cron fixes, TMA accept/dispute in grace, dynamic countdown); API↔TON bridge scaffold (escrow deploy, oracle auto-release/resolve) |
-| 2026-06-27 | On-chain deposits and release: TON Connect CustomerDeposit/ExecutorDeposit/ReleaseFull, API confirm + contract state verify, oracle ReleasePartial |
+| 2026-06-27 | TMA UI: убраны mock-кнопки и лейблы; единые CTA (Create deal, Lock escrow, Full payment); депозиты через confirm endpoint; escrow retry + wallet-connect redeploy; silent mock fallback удалён |

@@ -27,11 +27,17 @@ export function useHealth(): HealthResponse | null {
   return health;
 }
 
+/** TonConnect tx required when API runs with MOCK_BLOCKCHAIN=false. */
+export function requiresTonConnect(health: HealthResponse | null): boolean {
+  return Boolean(health && !health.mockBlockchain);
+}
+
+/** @deprecated Use requiresTonConnect */
 export function isOnChainMode(
   health: HealthResponse | null,
   escrowContractAddress: string | null | undefined,
 ): boolean {
-  return Boolean(
-    health && !health.mockBlockchain && escrowContractAddress && !escrowContractAddress.startsWith('mock:'),
+  return requiresTonConnect(health) && Boolean(
+    escrowContractAddress && !escrowContractAddress.startsWith('mock:'),
   );
 }

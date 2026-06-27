@@ -45,25 +45,6 @@ export function CreateDealPage() {
     }
   };
 
-  const lockEscrow = async () => {
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    try {
-      let deal = await api.createDeal(token, {
-        ...form,
-        executorUsername: form.executorUsername.replace(/^@/, ''),
-        deadline: new Date(form.deadline).toISOString(),
-      });
-      deal = await api.customerDeposit(token, deal.id);
-      navigate(`/deals/${deal.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="app-shell">
       <h1 className="page-title">Create deal</h1>
@@ -112,21 +93,17 @@ export function CreateDealPage() {
         </div>
       </Section>
 
+      <p className="hint-text section-gap">
+        The executor must open Don Trust and connect a wallet before you lock escrow.
+      </p>
+
       {error && <p className="error-text section-gap">{error}</p>}
 
-      <div className="section-gap form-stack">
-        <Button stretched loading={loading} onClick={submit}>
-          Save draft (await deposit)
+      <div className="section-gap">
+        <Button stretched loading={loading} disabled={!walletConnected} onClick={submit}>
+          Create deal
         </Button>
-        <Button
-          stretched
-          mode="bezeled"
-          loading={loading}
-          disabled={!walletConnected}
-          onClick={lockEscrow}
-        >
-          Create & mock lock escrow
-        </Button>
+        {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
       </div>
     </div>
   );

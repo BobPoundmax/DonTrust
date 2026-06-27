@@ -8,7 +8,7 @@ import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel'
 import { DealSummary } from '../../components/DealSummary';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
-import { isOnChainMode, useHealth } from '../../hooks/useHealth';
+import { requiresTonConnect, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessAcceptance, isCustomer, isExecutor } from '../../lib/dealRoutes';
 import { nanoToTonString, releaseFullPayloadBase64, tonConnectValidUntil } from '../../lib/escrowMessages';
@@ -34,10 +34,10 @@ function CustomerAcceptanceActions({
 }) {
   const health = useHealth();
   const [tonConnectUI] = useTonConnectUI();
-  const onChain = isOnChainMode(health, deal.escrowContractAddress);
+  const tonConnect = requiresTonConnect(health);
 
   const fullPayment = async () => {
-    if (onChain && deal.escrowContractAddress) {
+    if (tonConnect && deal.escrowContractAddress) {
       await tonConnectUI.sendTransaction({
         validUntil: tonConnectValidUntil(),
         messages: [
@@ -56,7 +56,7 @@ function CustomerAcceptanceActions({
     <Section header="Customer acceptance">
       <div className="section-body">
         <Button stretched loading={actionLoading} onClick={() => void runAction(fullPayment)}>
-          {onChain ? 'Release full payment on-chain' : 'Full payment'}
+          Full payment
         </Button>
         <Input
           header="Lower amount (partial)"

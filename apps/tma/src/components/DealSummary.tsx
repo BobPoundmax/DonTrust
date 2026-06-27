@@ -29,6 +29,12 @@ export function DealSummary({ deal }: DealSummaryProps) {
             Agreed amount: {deal.agreedAmount} {deal.currency}
           </p>
         )}
+        {deal.escrowContractAddress ? (
+          <p className="hint-text">Escrow: {deal.escrowContractAddress}</p>
+        ) : deal.status === 'awaiting_customer_deposit' ||
+          deal.status === 'awaiting_executor_deposit' ? (
+          <p className="hint-text">Escrow pending</p>
+        ) : null}
         {deal.resultNote && (
           <p>
             Result: {deal.resultNote}

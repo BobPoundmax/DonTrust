@@ -147,7 +147,7 @@ export function DisputeDetailPage() {
 
       {transactions.length > 0 && (
         <div className="card">
-          <strong>Mock transactions</strong>
+          <strong>Transactions</strong>
           <ul>
             {transactions.map((tx) => (
               <li key={tx.id}>

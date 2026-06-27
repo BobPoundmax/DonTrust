@@ -114,7 +114,76 @@ export async function updateWallet(userId: string, walletAddress: string | null)
     where: { id: userId },
     data: { walletAddress },
   });
+
+  if (walletAddress) {
+    void retryEscrowDeployForUser(userId).catch((err) =>
+      console.error('[blockchain] retry escrow after wallet connect', err),
+    );
+  }
+
   return user;
+}
+
+async function retryEscrowDeployForUser(userId: string) {
+  if (config.mockBlockchain) return;
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return;
+
+  const pendingStatuses = [DealStatus.AWAITING_CUSTOMER_DEPOSIT, DealStatus.AWAITING_EXECUTOR];
+  const orFilters: Prisma.DealWhereInput[] = [
+    {
+      customerId: userId,
+      status: { in: pendingStatuses },
+      escrowContractAddress: null,
+    },
+  ];
+
+  if (user.username) {
+    orFilters.push({
+      executorUsername: normalizeUsername(user.username),
+      status: { in: pendingStatuses },
+      escrowContractAddress: null,
+    });
+  }
+
+  const deals = await prisma.deal.findMany({
+    where: { OR: orFilters },
+    include: { customer: true, executor: true },
+  });
+
+  for (const deal of deals) {
+    await tryDeployDealEscrow(deal);
+  }
+}
+
+export async function retryDealEscrowDeploy(dealId: string, userId: string) {
+  const deal = await getDealForUser(dealId, userId);
+
+  if (config.mockBlockchain) {
+    return enrichDealDto(deal);
+  }
+
+  const full = await prisma.deal.findUniqueOrThrow({
+    where: { id: deal.id },
+    include: { customer: true, executor: true },
+  });
+
+  await tryDeployDealEscrow(full);
+
+  const updated = await prisma.deal.findUniqueOrThrow({
+    where: { id: deal.id },
+    include: { customer: true, executor: true },
+  });
+
+  if (!updated.escrowContractAddress) {
+    throw new HTTPException(400, {
+      message:
+        'Escrow contract is not deployed yet. Both customer and executor must connect wallets in Don Trust.',
+    });
+  }
+
+  return enrichDealDto(updated);
 }
 
 export async function listDealsForUser(userId: string, openOnly = false) {
@@ -242,6 +311,12 @@ async function recordMockTx(
 }
 
 export async function mockCustomerDeposit(dealId: string, userId: string) {
+  if (!config.mockBlockchain) {
+    throw new HTTPException(410, {
+      message: 'Use POST /deals/:id/deposits/customer/confirm',
+    });
+  }
+
   const deal = await getDealForUser(dealId, userId);
   if (deal.customerId !== userId) {
     throw new HTTPException(403, { message: 'Only customer can deposit escrow' });
@@ -282,7 +357,7 @@ export async function confirmCustomerDeposit(
     throw new HTTPException(400, { message: 'Invalid deal status for customer deposit' });
   }
 
-  if (!usesOnChainEscrow(deal)) {
+  if (config.mockBlockchain) {
     return mockCustomerDeposit(dealId, userId);
   }
 
@@ -327,7 +402,7 @@ export async function confirmExecutorDeposit(
     throw new HTTPException(400, { message: 'Invalid deal status for executor deposit' });
   }
 
-  if (!usesOnChainEscrow(deal)) {
+  if (config.mockBlockchain) {
     return mockExecutorDeposit(dealId, userId);
   }
 
@@ -385,6 +460,12 @@ export async function acceptDeal(dealId: string, userId: string) {
 }
 
 export async function mockExecutorDeposit(dealId: string, userId: string) {
+  if (!config.mockBlockchain) {
+    throw new HTTPException(410, {
+      message: 'Use POST /deals/:id/deposits/executor/confirm',
+    });
+  }
+
   const deal = await getDealForUser(dealId, userId);
   if (deal.executorId !== userId) {
     throw new HTTPException(403, { message: 'Only executor can deposit' });

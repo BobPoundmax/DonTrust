@@ -136,10 +136,11 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
 5. Run `npm run check:blockchain` locally with the same env — expect `Signing configured: true` and wallet balance
 6. Set `MOCK_BLOCKCHAIN=false` on API → redeploy
 7. Executor connects wallet in TMA **before** customer creates deal (escrow deploy needs executor `wallet_address`)
-8. **TON deal:** customer TonConnect deposit → executor deposit → customer ReleaseFull + acceptance → `completed`
-9. **USDT deal:** both parties need testnet USDT in jetton wallet + TON for gas; customer/executor send jetton transfer to escrow via TMA deposit screen → API confirm polls contract state
-10. Grace auto-release and admin dispute resolve send oracle messages (`TriggerAutoRelease`, `OracleResolve`) when contract address is set
-11. `/health` → `mockBlockchain: false`, `blockchainSigningConfigured: true`
+8. **TMA deposit screen** — buttons **Lock escrow** / **Lock deposit** (no «mock» in UI). With `MOCK_BLOCKCHAIN=false`: TonConnect popup; with `true`: status change without on-chain tx.
+9. **TON deal:** customer TonConnect deposit → executor deposit → customer ReleaseFull + acceptance → `completed`
+10. **USDT deal:** both parties need testnet USDT in jetton wallet + TON for gas; customer/executor send jetton transfer to escrow via TMA deposit screen → API confirm polls contract state
+11. Grace auto-release and admin dispute resolve send oracle messages (`TriggerAutoRelease`, `OracleResolve`) when contract address is set
+12. `/health` → `mockBlockchain: false`, `blockchainSigningConfigured: true`
 
 ---
 
