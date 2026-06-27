@@ -7,7 +7,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@dontrust/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
+      buffer: 'buffer',
     },
+  },
+  optimizeDeps: {
+    include: ['buffer'],
   },
   server: {
     port: 5173,
