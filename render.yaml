@@ -5,7 +5,7 @@ services:
     plan: starter
     region: oregon
     branch: main
-    buildCommand: npm ci --include=dev && npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run db:deploy -w @dontrust/api
+    buildCommand: npm ci --include=dev && npm run contracts:build && npm run build -w @dontrust/shared && npm run build -w @dontrust/api && npm run db:deploy -w @dontrust/api
     startCommand: npm run start -w @dontrust/api
     healthCheckPath: /health
     envVars:
@@ -52,9 +52,9 @@ services:
       - key: PLATFORM_WALLET_MNEMONIC
         sync: false
       - key: PLATFORM_TREASURY_ADDRESS
-        sync: false
+        value: kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex
       - key: PLATFORM_ORACLE_ADDRESS
-        sync: false
+        value: kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex
       - key: ESCROW_FACTORY_ADDRESS
         value: kQAUEFuvyp3uizEpQhNsM2RZLFFug5FzCDHd9w3aNP8nr16R
       - key: USDT_JETTON_MASTER

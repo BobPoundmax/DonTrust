@@ -9,7 +9,7 @@ import {
   computeDealEscrowAddress,
   formatOnChainAddress,
 } from './dealEscrowInit.js';
-import { sendOracleMessage } from './tonWallet.js';
+import { getPlatformWalletAddress, sendOracleMessage } from './tonWallet.js';
 import type { DeployEscrowParams, EscrowBackend, EscrowDealRef, EscrowTxRef } from './types.js';
 
 export class TonEscrowBackend implements EscrowBackend {
@@ -27,16 +27,15 @@ export class TonEscrowBackend implements EscrowBackend {
     if (!config.escrowFactoryAddress) {
       throw new Error('ESCROW_FACTORY_ADDRESS is not configured');
     }
-    if (!config.platformOracleAddress || !config.platformTreasuryAddress) {
-      throw new Error('PLATFORM_ORACLE_ADDRESS and PLATFORM_TREASURY_ADDRESS are required');
-    }
+
+    const platformAddress = await getPlatformWalletAddress();
 
     const dealAddress = computeDealEscrowAddress({
       onChainDealId: params.onChainDealId,
       customerAddress: params.customerAddress,
       executorAddress: params.executorAddress,
-      oracleAddress: config.platformOracleAddress,
-      treasuryAddress: config.platformTreasuryAddress,
+      oracleAddress: platformAddress,
+      treasuryAddress: platformAddress,
       jettonMasterAddress: config.usdtJettonMaster,
       escrowAmountNano: params.escrowAmountNano,
       depositPercent: params.depositPercent,

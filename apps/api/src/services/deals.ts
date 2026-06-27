@@ -17,6 +17,7 @@ import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
 import {
+  deployEscrowFailureMessage,
   tryDeployDealEscrow,
   triggerOnChainAutoRelease,
   usesOnChainEscrow,
@@ -153,36 +154,38 @@ async function retryEscrowDeployForUser(userId: string) {
   });
 
   for (const deal of deals) {
-    await tryDeployDealEscrow(deal);
+    const result = await tryDeployDealEscrow(deal);
+    if (!result.ok) {
+      console.warn('[blockchain] retry after wallet connect failed', deal.id, result);
+    }
   }
 }
 
+async function reloadDealWithParticipants(dealId: string) {
+  return prisma.deal.findUniqueOrThrow({
+    where: { id: dealId },
+    include: { customer: true, executor: true },
+  });
+}
+
 export async function retryDealEscrowDeploy(dealId: string, userId: string) {
-  const deal = await getDealForUser(dealId, userId);
+  await getDealForUser(dealId, userId);
 
   if (config.mockBlockchain) {
+    const deal = await reloadDealWithParticipants(dealId);
     return enrichDealDto(deal);
   }
 
-  const full = await prisma.deal.findUniqueOrThrow({
-    where: { id: deal.id },
-    include: { customer: true, executor: true },
-  });
+  const full = await reloadDealWithParticipants(dealId);
+  const result = await tryDeployDealEscrow(full);
 
-  await tryDeployDealEscrow(full);
-
-  const updated = await prisma.deal.findUniqueOrThrow({
-    where: { id: deal.id },
-    include: { customer: true, executor: true },
-  });
-
-  if (!updated.escrowContractAddress) {
+  if (!result.ok) {
     throw new HTTPException(400, {
-      message:
-        'Escrow contract is not deployed yet. Both customer and executor must connect wallets in Don Trust.',
+      message: deployEscrowFailureMessage(result, full.executorUsername),
     });
   }
 
+  const updated = await reloadDealWithParticipants(dealId);
   return enrichDealDto(updated);
 }
 
@@ -283,7 +286,8 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
 
   await tryDeployDealEscrow(deal);
 
-  return enrichDealDto(deal);
+  const fresh = await reloadDealWithParticipants(deal.id);
+  return enrichDealDto(fresh);
 }
 
 function requireWallet(user: User) {
@@ -456,7 +460,8 @@ export async function acceptDeal(dealId: string, userId: string) {
 
   await tryDeployDealEscrow(updated);
 
-  return toDealDto(updated);
+  const fresh = await reloadDealWithParticipants(updated.id);
+  return toDealDto(fresh);
 }
 
 export async function mockExecutorDeposit(dealId: string, userId: string) {

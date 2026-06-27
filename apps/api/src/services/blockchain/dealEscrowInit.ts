@@ -28,19 +28,33 @@ function repoRootFromModule(): string {
   return path.join(here, '..', '..', '..', '..', '..');
 }
 
+function compiledArtifactCandidates(): string[] {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  return [
+    path.join(here, '..', '..', 'assets', 'EscrowFactory.compiled.json'),
+    path.join(repoRootFromModule(), 'packages', 'contracts', 'build', 'EscrowFactory.compiled.json'),
+  ];
+}
+
 function loadDealEscrowCode(): Cell {
   if (dealEscrowCode) return dealEscrowCode;
-  const compiledPath = path.join(
-    repoRootFromModule(),
-    'packages',
-    'contracts',
-    'build',
-    'EscrowFactory.compiled.json',
+
+  let lastError: unknown;
+  for (const compiledPath of compiledArtifactCandidates()) {
+    try {
+      const raw = readFileSync(compiledPath, 'utf8');
+      const parsed = JSON.parse(raw) as { hex: string };
+      dealEscrowCode = Cell.fromHex(parsed.hex);
+      return dealEscrowCode;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw new Error(
+    `DealEscrow compiled artifact not found (tried ${compiledArtifactCandidates().join(', ')}). Run npm run contracts:build.`,
+    { cause: lastError },
   );
-  const raw = readFileSync(compiledPath, 'utf8');
-  const parsed = JSON.parse(raw) as { hex: string };
-  dealEscrowCode = Cell.fromHex(parsed.hex);
-  return dealEscrowCode;
 }
 
 function storeDealEscrowInit(args: {

@@ -127,6 +127,8 @@ After setting `ARCHIVE_FORUM_LIST_IDS`, redeploy API and verify:
 
 ## Blockchain smoke test (testnet)
 
+**Prerequisite:** API build runs `npm run contracts:build` and copies `EscrowFactory.compiled.json` to `apps/api/dist/assets/` (see [`render.yaml`](../render.yaml) `buildCommand`). Without this, per-deal escrow deploy fails with `ENOENT` on Render.
+
 **Prerequisite:** after any change to `packages/contracts`, redeploy factory and update `ESCROW_FACTORY_ADDRESS` (old deals keep old contract code).
 
 1. Deploy factory: `npm run contracts:deploy:testnet` (or use address in `packages/contracts/deployments/testnet.json`)

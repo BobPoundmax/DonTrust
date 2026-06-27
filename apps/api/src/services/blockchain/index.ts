@@ -1,6 +1,6 @@
+import type { Deal, User } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { Currency, amountToChainUnits } from '@dontrust/shared';
-import type { Deal, User } from '@prisma/client';
 import { config, isBlockchainSigningConfigured } from '../../config.js';
 import { prisma } from '../../db.js';
 import { dealIdToOnChain } from './dealEscrowInit.js';
@@ -10,6 +10,36 @@ import type { DeployEscrowParams, EscrowBackend } from './types.js';
 import { isOnChainEscrowAddress } from './types.js';
 
 let backend: EscrowBackend | null = null;
+
+export type DeployEscrowError =
+  | 'mock_mode'
+  | 'already_deployed'
+  | 'signing_not_configured'
+  | 'missing_customer_wallet'
+  | 'missing_executor_wallet'
+  | 'deploy_failed';
+
+export type DeployEscrowResult =
+  | { ok: true; address: string }
+  | { ok: false; error: DeployEscrowError; detail?: string };
+
+export function deployEscrowFailureMessage(
+  result: Extract<DeployEscrowResult, { ok: false }>,
+  executorUsername: string,
+): string {
+  switch (result.error) {
+    case 'missing_customer_wallet':
+      return 'Connect your wallet in Don Trust before locking escrow.';
+    case 'missing_executor_wallet':
+      return `Executor @${executorUsername} must open Don Trust and connect a wallet.`;
+    case 'signing_not_configured':
+      return 'On-chain escrow is not configured on the server.';
+    case 'deploy_failed':
+      return result.detail ?? 'Failed to deploy escrow contract. Try again in a moment.';
+    default:
+      return 'Escrow contract is not deployed yet.';
+  }
+}
 
 export function getEscrowBackend(): EscrowBackend {
   if (!backend) {
@@ -57,12 +87,27 @@ async function resolveExecutorWallet(
 
 export async function tryDeployDealEscrow(
   deal: Deal & { customer: User; executor: User | null },
-): Promise<string | null> {
-  if (config.mockBlockchain || deal.escrowContractAddress) return deal.escrowContractAddress;
-  if (!isBlockchainSigningConfigured()) return null;
+): Promise<DeployEscrowResult> {
+  if (config.mockBlockchain) {
+    return { ok: false, error: 'mock_mode' };
+  }
+
+  if (deal.escrowContractAddress) {
+    return { ok: true, address: deal.escrowContractAddress };
+  }
+
+  if (!isBlockchainSigningConfigured()) {
+    return { ok: false, error: 'signing_not_configured' };
+  }
+
+  if (!deal.customer.walletAddress) {
+    return { ok: false, error: 'missing_customer_wallet' };
+  }
 
   const executorAddress = await resolveExecutorWallet(deal);
-  if (!executorAddress) return null;
+  if (!executorAddress) {
+    return { ok: false, error: 'missing_executor_wallet' };
+  }
 
   try {
     const params = buildDeployParams(deal, executorAddress);
@@ -75,10 +120,11 @@ export async function tryDeployDealEscrow(
       },
     });
     console.info('[blockchain] deployed escrow', deal.id, address, txRef.txHash);
-    return address;
+    return { ok: true, address };
   } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
     console.error('[blockchain] deploy failed', deal.id, err);
-    return null;
+    return { ok: false, error: 'deploy_failed', detail };
   }
 }
 

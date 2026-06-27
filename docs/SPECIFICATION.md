@@ -831,3 +831,4 @@ _Unresolved items for future sessions._
 | 2026-06-27 | Real testnet TON + USDT: currency-aware chain units (shared), jetton release in DealEscrow, TMA jetton deposits via TonConnect, API on-chain confirm for USDT; redeploy factory required after contract update |
 | 2026-06-27 | Grace period end-to-end (API cron fixes, TMA accept/dispute in grace, dynamic countdown); API↔TON bridge scaffold (escrow deploy, oracle auto-release/resolve) |
 | 2026-06-27 | TMA UI: убраны mock-кнопки и лейблы; единые CTA (Create deal, Lock escrow, Full payment); депозиты через confirm endpoint; escrow retry + wallet-connect redeploy; silent mock fallback удалён |
+| 2026-06-27 | Fix per-deal escrow deploy on Render: contracts:build in API CI, copy EscrowFactory.compiled.json to dist/assets; explicit deploy errors; W5-derived oracle/treasury for address compute |

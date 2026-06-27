@@ -31,6 +31,14 @@ export async function getOracleWallet(): Promise<OpenedContract<WalletContractV5
   return cachedWallet;
 }
 
+export async function getPlatformWalletAddress(): Promise<string> {
+  const wallet = await getOracleWallet();
+  return wallet.address.toString({
+    testOnly: config.tonNetwork === 'testnet',
+    bounceable: true,
+  });
+}
+
 export async function sendOracleMessage(params: {
   to: import('@ton/core').Address;
   body: import('@ton/core').Cell;

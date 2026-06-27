@@ -12,6 +12,7 @@ import { adminRoutes } from './routes/admin.js';
 import { apiRoutes } from './routes/api.js';
 import { webhookRoutes } from './routes/webhook.js';
 import { ensurePlatformConfig } from './services/platform.js';
+import { validateBlockchainStartup } from './services/blockchain/startupValidation.js';
 
 const app = new Hono();
 
@@ -42,6 +43,10 @@ void ensurePlatformConfig().catch((err) => {
 
 void ensureAiPlatformConfig().catch((err) => {
   console.error('[startup] AI platform config init failed', err);
+});
+
+void validateBlockchainStartup().catch((err) => {
+  console.error('[startup] blockchain validation failed', err);
 });
 
 startGraceCron();
