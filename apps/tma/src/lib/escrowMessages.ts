@@ -1,5 +1,5 @@
 import { beginCell, Address } from '@ton/core';
-import { Currency, amountToChainUnits, depositPercentUnits, chainUnitsToAmount } from '@dontrust/shared';
+import { Currency, amountToChainUnits, depositPercentUnits } from '@dontrust/shared';
 import { tonApiBaseUrl, tonApiHeaders, usdtJettonMaster } from './tonConfig';
 
 const OPCODE_CUSTOMER_DEPOSIT = 2098527473;
@@ -23,8 +23,9 @@ export function amountToNano(amount: string, currency: Currency = Currency.TON):
   return amountToChainUnits(amount, currency);
 }
 
-export function nanoToTonString(nano: bigint, currency: Currency = Currency.TON): string {
-  return chainUnitsToAmount(nano, currency);
+/** TonConnect `amount` must be nanocoins as a decimal integer string (e.g. "250000000"). */
+export function nanoToTonString(nano: bigint, _currency: Currency = Currency.TON): string {
+  return nano.toString();
 }
 
 export function depositPercentAmount(
@@ -108,7 +109,7 @@ export async function buildUsdtDepositTransaction(params: {
   });
   return {
     jettonWalletAddress,
-    tonAmount: '0.1',
+    tonAmount: '100000000',
     payload,
   };
 }
