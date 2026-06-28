@@ -1,7 +1,7 @@
 import { DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Section, Spinner, Textarea } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
@@ -14,6 +14,13 @@ import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { graceDaysRemaining, isCustomer, isExecutor } from '../../lib/dealRoutes';
 
+function toDateTimeLocalValue(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const offsetMs = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
 export function DealHubPage() {
   const { id } = useParams<{ id: string }>();
   const { token, user } = useAuth();
@@ -21,6 +28,14 @@ export function DealHubPage() {
   const { deal, setDeal, loading, error, refetch } = useDeal(id);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editingOffer, setEditingOffer] = useState(false);
+  const [offerForm, setOfferForm] = useState({
+    title: '',
+    description: '',
+    amount: '',
+    deadline: '',
+    executorUsername: '',
+  });
 
   const runAction = async (fn: () => Promise<void>) => {
     setActionLoading(true);
@@ -37,11 +52,15 @@ export function DealHubPage() {
 
   const confirmCancel = () => {
     const tg = window.Telegram?.WebApp;
+    const refundMessage =
+      deal?.status === DealStatus.DRAFT
+        ? 'This offer will be cancelled. This cannot be undone.'
+        : 'Escrow will be refunded if it is already locked. This cannot be undone.';
     if (tg?.showPopup) {
       tg.showPopup(
         {
           title: 'Cancel deal?',
-          message: 'Escrow will be refunded. This cannot be undone.',
+          message: refundMessage,
           buttons: [
             { id: 'cancel', type: 'destructive', text: 'Cancel deal' },
             { id: 'keep', type: 'default', text: 'Keep' },
@@ -68,6 +87,32 @@ export function DealHubPage() {
     }
   };
 
+  const startEditingOffer = () => {
+    if (!deal) return;
+    setOfferForm({
+      title: deal.title,
+      description: deal.description,
+      amount: deal.amount,
+      deadline: toDateTimeLocalValue(deal.deadline),
+      executorUsername: deal.executorUsername,
+    });
+    setEditingOffer(true);
+  };
+
+  const saveOffer = () =>
+    runAction(async () => {
+      if (!token || !id) return;
+      const d = await api.updateOffer(token, id, {
+        title: offerForm.title,
+        description: offerForm.description,
+        amount: offerForm.amount,
+        deadline: new Date(offerForm.deadline).toISOString(),
+        executorUsername: offerForm.executorUsername.replace(/^@/, ''),
+      });
+      setDeal(d);
+      setEditingOffer(false);
+    });
+
   if (loading || !deal) {
     return (
       <div className="app-shell">
@@ -90,6 +135,74 @@ export function DealHubPage() {
       <DealActionCells deal={deal} userId={user?.id} />
 
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
+
+      {deal.status === DealStatus.DRAFT && customer && (
+        <Section header="Offer">
+          <div className="section-body">
+            <p>Discuss terms in chat. Lock escrow only after you agree with the executor.</p>
+            {editingOffer ? (
+              <div className="form-stack">
+                <Input
+                  header="Title"
+                  value={offerForm.title}
+                  onChange={(e) => setOfferForm({ ...offerForm, title: e.target.value })}
+                />
+                <Textarea
+                  header="Brief / scope"
+                  value={offerForm.description}
+                  onChange={(e) => setOfferForm({ ...offerForm, description: e.target.value })}
+                />
+                <Input
+                  header="Amount"
+                  type="number"
+                  value={offerForm.amount}
+                  onChange={(e) => setOfferForm({ ...offerForm, amount: e.target.value })}
+                />
+                <Input
+                  header="Executor @username"
+                  value={offerForm.executorUsername}
+                  onChange={(e) => setOfferForm({ ...offerForm, executorUsername: e.target.value })}
+                />
+                <Input
+                  header="Deadline"
+                  type="datetime-local"
+                  value={offerForm.deadline}
+                  onChange={(e) => setOfferForm({ ...offerForm, deadline: e.target.value })}
+                />
+                <Button stretched loading={actionLoading} onClick={() => void saveOffer()}>
+                  Save offer
+                </Button>
+                <Button stretched mode="bezeled" onClick={() => setEditingOffer(false)}>
+                  Close editor
+                </Button>
+              </div>
+            ) : (
+              <>
+                <Button stretched onClick={startEditingOffer}>
+                  Edit offer
+                </Button>
+                <Button stretched mode="bezeled" onClick={() => navigate(`/deals/${id}/deposit`)}>
+                  Lock escrow
+                </Button>
+                <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
+                  Cancel offer
+                </Button>
+              </>
+            )}
+          </div>
+        </Section>
+      )}
+
+      {deal.status === DealStatus.DRAFT && !customer && (
+        <Section header="Offer">
+          <div className="section-body">
+            <p>Discuss terms in chat. The customer will lock escrow after you both agree.</p>
+            <Button stretched onClick={() => navigate(`/deals/${id}/chat`)}>
+              Open chat
+            </Button>
+          </div>
+        </Section>
+      )}
 
       {deal.status === DealStatus.AWAITING_EXECUTOR && customer && (
         <Section header={deal.executorRegistered === false ? 'Invite executor' : 'Waiting'}>

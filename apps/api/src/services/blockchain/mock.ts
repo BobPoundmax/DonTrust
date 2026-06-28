@@ -34,4 +34,8 @@ export class MockEscrowBackend implements EscrowBackend {
   async resolveDispute(): Promise<EscrowTxRef | null> {
     return null;
   }
+
+  async cancelDeal(): Promise<EscrowTxRef | null> {
+    return null;
+  }
 }

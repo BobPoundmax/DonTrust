@@ -1,6 +1,7 @@
 import { DealStatus, type DealDto } from '@dontrust/shared';
 
 export const CHAT_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
   DealStatus.ACTIVE,
   DealStatus.AWAITING_ACCEPTANCE,
   DealStatus.RENEGOTIATION,
@@ -21,7 +22,7 @@ export function canAccessChat(deal: DealDto): boolean {
 }
 
 export function canAccessDeposit(deal: DealDto, userId: string | undefined): boolean {
-  if (deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+  if (deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
     return isCustomer(deal, userId);
   }
   if (deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT) {

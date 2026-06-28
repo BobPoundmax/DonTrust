@@ -30,6 +30,7 @@ export interface EscrowBackend {
   releasePartial(deal: EscrowDealRef, executorAmountNano: bigint): Promise<EscrowTxRef | null>;
   triggerAutoRelease(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
   resolveDispute(deal: EscrowDealRef, refundPercent: number): Promise<EscrowTxRef | null>;
+  cancelDeal(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
 }
 
 export function isOnChainEscrowAddress(address: string | null | undefined): boolean {

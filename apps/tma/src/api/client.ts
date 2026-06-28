@@ -63,6 +63,17 @@ export const api = {
   getDeal: (token: string, id: string) =>
     request<import('@dontrust/shared').DealDto>(`/deals/${id}`, { token }),
 
+  updateOffer: (
+    token: string,
+    id: string,
+    body: import('@dontrust/shared').UpdateOfferRequest,
+  ) =>
+    request<import('@dontrust/shared').DealDto>(`/deals/${id}/offer`, {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify(body),
+    }),
+
   confirmCustomerDeposit: (
     token: string,
     id: string,

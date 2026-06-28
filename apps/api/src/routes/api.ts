@@ -46,6 +46,7 @@ import {
   postMessageWithAttachment,
   processAcceptance,
   retryDealEscrowDeploy,
+  updateOffer,
   updateWallet,
   uploadResult,
   upsertUserFromTelegram,
@@ -55,6 +56,7 @@ import type {
   AppealDisputeRequest,
   CreateDealRequest,
   OpenDisputeRequest,
+  UpdateOfferRequest,
 } from '@dontrust/shared';
 
 const app = new Hono<{ Variables: AuthVariables }>();
@@ -159,6 +161,12 @@ app.get('/deals/:id', async (c) => {
   const userId = c.get('userId');
   const deal = await getDealForUser(c.req.param('id'), userId);
   return c.json(await enrichDealDto(deal));
+});
+
+app.patch('/deals/:id/offer', async (c) => {
+  const body = await c.req.json<UpdateOfferRequest>();
+  const deal = await updateOffer(c.req.param('id'), c.get('userId'), body);
+  return c.json(deal);
 });
 
 app.post('/deals/:id/deposits/customer', async (c) => {

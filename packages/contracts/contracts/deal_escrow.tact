@@ -68,6 +68,10 @@ contract DealEscrow {
         require(sender() == self.oracle, "not oracle");
     }
 
+    fun requireCustomerOrOracle() {
+        require(sender() == self.customer || sender() == self.oracle, "not customer or oracle");
+    }
+
     fun requireParticipant() {
         require(
             sender() == self.customer || sender() == self.executor,
@@ -298,7 +302,7 @@ contract DealEscrow {
     }
 
     receive(msg: CancelDeal) {
-        self.requireCustomer();
+        self.requireCustomerOrOracle();
         self.requireNotCompleted();
         require(
             self.status == STATUS_AWAITING_CUSTOMER

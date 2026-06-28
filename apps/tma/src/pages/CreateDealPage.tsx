@@ -1,16 +1,13 @@
-import { DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, Section, Select, Textarea } from '@telegram-apps/telegram-ui';
 import { Currency, type CreateDealRequest } from '@dontrust/shared';
 import { api } from '../api/client';
 import { NavLinks } from '../components/NavLinks';
-import { useWalletConnected, WalletBar } from '../components/WalletBar';
 import { useAuth } from '../context/AuthContext';
 
 export function CreateDealPage() {
   const { token } = useAuth();
-  const walletConnected = useWalletConnected();
   const navigate = useNavigate();
   const [form, setForm] = useState<CreateDealRequest>({
     title: '',
@@ -33,11 +30,7 @@ export function CreateDealPage() {
         executorUsername: form.executorUsername.replace(/^@/, ''),
         deadline: new Date(form.deadline).toISOString(),
       });
-      navigate(
-        deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
-          ? `/deals/${deal.id}/deposit`
-          : `/deals/${deal.id}`,
-      );
+      navigate(`/deals/${deal.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -47,8 +40,7 @@ export function CreateDealPage() {
 
   return (
     <div className="app-shell">
-      <h1 className="page-title">Create deal</h1>
-      <WalletBar />
+      <h1 className="page-title">Create offer</h1>
       <NavLinks />
 
       <Section header="Deal details">
@@ -94,16 +86,15 @@ export function CreateDealPage() {
       </Section>
 
       <p className="hint-text section-gap">
-        The executor must open Don Trust and connect a wallet before you lock escrow.
+        Create an offer first. You can discuss terms in chat and lock escrow after you agree.
       </p>
 
       {error && <p className="error-text section-gap">{error}</p>}
 
       <div className="section-gap">
-        <Button stretched loading={loading} disabled={!walletConnected} onClick={submit}>
-          Create deal
+        <Button stretched loading={loading} onClick={submit}>
+          Create offer
         </Button>
-        {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
       </div>
     </div>
   );

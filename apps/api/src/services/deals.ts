@@ -8,6 +8,7 @@ import {
   type DepositConfirmRequest,
   type MockAiResult,
   type OpenDisputeRequest,
+  type UpdateOfferRequest,
 } from '@dontrust/shared';
 import { Prisma, type User } from '@prisma/client';
 import { HTTPException } from 'hono/http-exception';
@@ -18,6 +19,7 @@ import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
 import {
   deployEscrowFailureMessage,
+  cancelOnChainDeal,
   tryDeployDealEscrow,
   triggerOnChainAutoRelease,
   usesOnChainEscrow,
@@ -55,6 +57,7 @@ import { scheduleArbitration } from './ai/arbitration.js';
 import { downloadTelegramFile, getTelegramFile, sendDocumentToTopic, sendPhotoToTopic } from '../lib/telegramBot.js';
 
 const OPEN_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
   DealStatus.AWAITING_CUSTOMER_DEPOSIT,
   DealStatus.AWAITING_EXECUTOR,
   DealStatus.AWAITING_EXECUTOR_DEPOSIT,
@@ -66,6 +69,7 @@ const OPEN_STATUSES: DealStatus[] = [
 ];
 
 const CHAT_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
   DealStatus.ACTIVE,
   DealStatus.AWAITING_ACCEPTANCE,
   DealStatus.RENEGOTIATION,
@@ -131,7 +135,11 @@ async function retryEscrowDeployForUser(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return;
 
-  const pendingStatuses = [DealStatus.AWAITING_CUSTOMER_DEPOSIT, DealStatus.AWAITING_EXECUTOR];
+  const pendingStatuses = [
+    DealStatus.DRAFT,
+    DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+    DealStatus.AWAITING_EXECUTOR,
+  ];
   const orFilters: Prisma.DealWhereInput[] = [
     {
       customerId: userId,
@@ -208,7 +216,7 @@ export async function listInvites(user: User) {
 
   const deals = await prisma.deal.findMany({
     where: {
-      status: DealStatus.AWAITING_EXECUTOR,
+      status: { in: [DealStatus.DRAFT, DealStatus.AWAITING_EXECUTOR] },
       executorUsername: normalizeUsername(username),
     },
     include: { customer: true, executor: true },
@@ -239,8 +247,9 @@ export async function getDealForUser(dealId: string, userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new HTTPException(403, { message: 'User not found' });
 
+  const inviteVisibleStatuses: DealStatus[] = [DealStatus.DRAFT, DealStatus.AWAITING_EXECUTOR];
   const isInvitee =
-    deal.status === DealStatus.AWAITING_EXECUTOR &&
+    inviteVisibleStatuses.includes(deal.status as DealStatus) &&
     Boolean(user.username) &&
     normalizeUsername(user.username!) === deal.executorUsername;
 
@@ -270,7 +279,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
 
   const deal = await prisma.deal.create({
     data: {
-      status: DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+      status: DealStatus.DRAFT,
       title: body.title.trim(),
       description: body.description.trim(),
       amount,
@@ -284,10 +293,67 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
     include: { customer: true, executor: true },
   });
 
-  await tryDeployDealEscrow(deal);
+  void notifyDealInvite(deal.executorUsername, deal.title, deal.id).catch((err) =>
+    console.error('[notify] invite after offer create', err),
+  );
 
-  const fresh = await reloadDealWithParticipants(deal.id);
-  return enrichDealDto(fresh);
+  return enrichDealDto(deal);
+}
+
+export async function updateOffer(dealId: string, userId: string, body: UpdateOfferRequest) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.customerId !== userId) {
+    throw new HTTPException(403, { message: 'Only customer can edit offer' });
+  }
+  if (deal.status !== DealStatus.DRAFT) {
+    throw new HTTPException(400, { message: 'Offer can only be edited before escrow is locked' });
+  }
+
+  const data: Prisma.DealUpdateInput = {};
+
+  if (body.title !== undefined) {
+    const title = body.title.trim();
+    if (!title) throw new HTTPException(400, { message: 'Title is required' });
+    data.title = title;
+  }
+
+  if (body.description !== undefined) {
+    const description = body.description.trim();
+    if (!description) throw new HTTPException(400, { message: 'Description is required' });
+    data.description = description;
+  }
+
+  if (body.amount !== undefined) {
+    const amount = new Decimal(body.amount);
+    if (amount.lte(0)) {
+      throw new HTTPException(400, { message: 'Amount must be positive' });
+    }
+    data.amount = amount;
+  }
+
+  if (body.deadline !== undefined) {
+    const deadline = new Date(body.deadline);
+    if (Number.isNaN(deadline.getTime()) || deadline <= new Date()) {
+      throw new HTTPException(400, { message: 'Deadline must be in the future' });
+    }
+    data.deadline = deadline;
+  }
+
+  if (body.executorUsername !== undefined) {
+    const executorUsername = normalizeUsername(body.executorUsername);
+    if (!executorUsername) {
+      throw new HTTPException(400, { message: 'Executor username is required' });
+    }
+    data.executorUsername = executorUsername;
+  }
+
+  const updated = await prisma.deal.update({
+    where: { id: deal.id },
+    data,
+    include: { customer: true, executor: true },
+  });
+
+  return enrichDealDto(updated);
 }
 
 function requireWallet(user: User) {
@@ -325,7 +391,7 @@ export async function mockCustomerDeposit(dealId: string, userId: string) {
   if (deal.customerId !== userId) {
     throw new HTTPException(403, { message: 'Only customer can deposit escrow' });
   }
-  if (deal.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+  if (deal.status !== DealStatus.DRAFT && deal.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
     throw new HTTPException(400, { message: 'Invalid deal status for customer deposit' });
   }
 
@@ -357,7 +423,7 @@ export async function confirmCustomerDeposit(
   if (deal.customerId !== userId) {
     throw new HTTPException(403, { message: 'Only customer can deposit escrow' });
   }
-  if (deal.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+  if (deal.status !== DealStatus.DRAFT && deal.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
     throw new HTTPException(400, { message: 'Invalid deal status for customer deposit' });
   }
 
@@ -365,11 +431,23 @@ export async function confirmCustomerDeposit(
     return mockCustomerDeposit(dealId, userId);
   }
 
-  if (!deal.escrowContractAddress) {
+  let escrowDeal = await reloadDealWithParticipants(deal.id);
+  if (!escrowDeal.escrowContractAddress) {
+    const full = await reloadDealWithParticipants(deal.id);
+    const deploy = await tryDeployDealEscrow(full);
+    if (!deploy.ok) {
+      throw new HTTPException(400, {
+        message: deployEscrowFailureMessage(deploy, full.executorUsername),
+      });
+    }
+    escrowDeal = await reloadDealWithParticipants(deal.id);
+  }
+
+  if (!escrowDeal.escrowContractAddress) {
     throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
   }
 
-  const verified = await verifyCustomerDepositOnChain(deal);
+  const verified = await verifyCustomerDepositOnChain(escrowDeal);
   if (!verified) {
     throw new HTTPException(408, { message: 'On-chain deposit not confirmed yet' });
   }
@@ -378,9 +456,9 @@ export async function confirmCustomerDeposit(
   const wallet = requireWallet(user);
 
   const updated = await prisma.$transaction(async (tx) => {
-    await recordMockTx(deal.id, 'customer_escrow', wallet, deal.amount);
+    await recordMockTx(escrowDeal.id, 'customer_escrow', wallet, escrowDeal.amount);
     return tx.deal.update({
-      where: { id: deal.id },
+      where: { id: escrowDeal.id },
       data: { status: DealStatus.AWAITING_EXECUTOR },
       include: { customer: true, executor: true },
     });
@@ -502,20 +580,30 @@ export async function cancelDeal(dealId: string, userId: string) {
   if (deal.customerId !== userId) {
     throw new HTTPException(403, { message: 'Only customer can cancel' });
   }
-  if (deal.status !== DealStatus.AWAITING_EXECUTOR) {
-    throw new HTTPException(400, { message: 'Can only cancel before executor accepts' });
+  const cancellableStatuses: DealStatus[] = [
+    DealStatus.DRAFT,
+    DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+    DealStatus.AWAITING_EXECUTOR,
+    DealStatus.AWAITING_EXECUTOR_DEPOSIT,
+  ];
+  if (!cancellableStatuses.includes(deal.status as DealStatus)) {
+    throw new HTTPException(400, { message: 'Can only cancel before the deal is active' });
   }
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = user.walletAddress;
+  const needsRefund =
+    deal.status === DealStatus.AWAITING_EXECUTOR ||
+    deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT;
+  const onChainRefundTx = needsRefund ? await cancelOnChainDeal(deal) : null;
 
   const updated = await prisma.$transaction(async (tx) => {
-    if (wallet) {
+    if (needsRefund && wallet) {
       await tx.mockTransaction.create({
         data: {
           dealId: deal.id,
           type: 'refund',
-          mockTxHash: mockTxHash(),
+          mockTxHash: onChainRefundTx ?? mockTxHash(),
           walletAddress: wallet,
           amount: deal.amount,
         },
@@ -577,6 +665,11 @@ export async function postMessageWithAttachment(
 ) {
   const deal = await getDealForUser(dealId, userId);
   assertChatAvailable(deal.status);
+  if (deal.status === DealStatus.DRAFT) {
+    throw new HTTPException(400, {
+      message: 'File uploads are available after escrow and executor deposit are locked',
+    });
+  }
 
   if (file.buffer.length > config.maxAttachmentBytes) {
     throw new HTTPException(400, {

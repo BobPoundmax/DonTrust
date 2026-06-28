@@ -1,7 +1,7 @@
 import { DealStatus } from '@dontrust/shared';
 
 const STATUS_LABELS: Record<DealStatus, string> = {
-  [DealStatus.DRAFT]: 'Draft',
+  [DealStatus.DRAFT]: 'Offer',
   [DealStatus.AWAITING_CUSTOMER_DEPOSIT]: 'Awaiting escrow',
   [DealStatus.AWAITING_EXECUTOR]: 'Waiting for executor',
   [DealStatus.AWAITING_EXECUTOR_DEPOSIT]: 'Awaiting deposit',

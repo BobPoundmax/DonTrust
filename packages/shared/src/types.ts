@@ -253,6 +253,14 @@ export interface CreateDealRequest {
   executorUsername: string;
 }
 
+export interface UpdateOfferRequest {
+  title?: string;
+  description?: string;
+  amount?: string;
+  deadline?: string;
+  executorUsername?: string;
+}
+
 export interface AcceptanceRequest {
   type: 'full' | 'partial';
   amount?: string;

@@ -48,8 +48,13 @@ export async function notifyNewChatMessage(
 ): Promise<void> {
   if (!botAvailable()) return;
 
-  const recipient =
+  let recipient =
     senderId === deal.customerId ? deal.executor : deal.customer;
+  if (!recipient && senderId === deal.customerId) {
+    recipient = await prisma.user.findFirst({
+      where: { username: { equals: normalizeUsername(deal.executorUsername), mode: 'insensitive' } },
+    });
+  }
   if (!recipient?.telegramId) return;
 
   const link = chatDeepLink(deal.id);

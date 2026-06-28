@@ -2,6 +2,7 @@ import { Address } from '@ton/core';
 import { config } from '../../config.js';
 import { pollDealEscrowState, STATUS_COMPLETED } from './contractState.js';
 import {
+  buildCancelDealBody,
   buildCreateDealBody,
   buildOracleResolveBody,
   buildReleasePartialBody,
@@ -109,6 +110,14 @@ export class TonEscrowBackend implements EscrowBackend {
     const txHash = await sendOracleMessage({
       to: Address.parse(this.requireAddress(deal)),
       body: buildOracleResolveBody(refundPercent),
+    });
+    return { txHash, onChain: true };
+  }
+
+  async cancelDeal(deal: EscrowDealRef): Promise<EscrowTxRef | null> {
+    const txHash = await sendOracleMessage({
+      to: Address.parse(this.requireAddress(deal)),
+      body: buildCancelDealBody(),
     });
     return { txHash, onChain: true };
   }

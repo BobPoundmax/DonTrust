@@ -18,6 +18,7 @@ const OPCODE_RELEASE_FULL = 2687342751;
 const OPCODE_RELEASE_PARTIAL = 201724929;
 const OPCODE_TRIGGER_AUTO_RELEASE = 3215473235;
 const OPCODE_ORACLE_RESOLVE = 3213011896;
+const OPCODE_CANCEL_DEAL = 2420393948;
 const CURRENCY_TON = 0n;
 const CURRENCY_JETTON = 1n;
 
@@ -188,6 +189,10 @@ export function buildOracleResolveBody(refundPercent: number): Cell {
     .storeUint(OPCODE_ORACLE_RESOLVE, 32)
     .storeUint(refundPercent, 8)
     .endCell();
+}
+
+export function buildCancelDealBody(): Cell {
+  return beginCell().storeUint(OPCODE_CANCEL_DEAL, 32).endCell();
 }
 
 export function formatOnChainAddress(address: Address, testnet: boolean): string {

@@ -79,7 +79,8 @@ export function DealDepositPage() {
     setActionError(null);
     try {
       const tonConnect = requiresTonConnect(health);
-      const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+      const isEscrow =
+        deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
 
       if (tonConnect && !deal.escrowContractAddress) {
         setActionError(
@@ -213,7 +214,8 @@ export function DealDepositPage() {
       return;
     }
 
-    const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+    const isEscrow =
+      deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
     mainButton.setText(
       isEscrow ? 'Lock escrow' : `Lock deposit (${deal.depositPercent}%)`,
     );
@@ -251,7 +253,8 @@ export function DealDepositPage() {
     return <Navigate to={hubPath} replace />;
   }
 
-  const isEscrow = deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+  const isEscrow =
+    deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
   const tonConnect = requiresTonConnect(health);
   const escrowPending = tonConnect && !deal.escrowContractAddress;
   const depositAmount = isEscrow

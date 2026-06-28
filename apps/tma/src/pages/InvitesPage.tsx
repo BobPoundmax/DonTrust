@@ -24,7 +24,7 @@ export function InvitesPage() {
 
   return (
     <div className="app-shell">
-      <h1 className="page-title">Accept deal</h1>
+      <h1 className="page-title">Offers and invites</h1>
       <WalletBar />
       <NavLinks />
 
@@ -32,7 +32,7 @@ export function InvitesPage() {
       {error && <p className="error-text">{error}</p>}
 
       {!loading && invites.length === 0 && (
-        <Placeholder header="No invites" description="Invitations appear when your @username matches." />
+        <Placeholder header="No offers" description="Offers appear when your @username matches." />
       )}
 
       <Section>

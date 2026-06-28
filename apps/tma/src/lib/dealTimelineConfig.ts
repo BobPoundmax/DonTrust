@@ -65,6 +65,13 @@ function hasResult(deal: DealDto): boolean {
 
 const TRUNK_STEPS: TimelineStepDef[] = [
   {
+    key: 'offer',
+    label: 'Offer negotiation',
+    variant: 'trunk',
+    reached: (d) => d.status !== DealStatus.DRAFT,
+    isCurrent: (d) => d.status === DealStatus.DRAFT,
+  },
+  {
     key: 'escrow',
     label: 'Escrow locked',
     variant: 'trunk',
@@ -187,6 +194,11 @@ export function buildTimelineSteps(deal: DealDto): ResolvedTimelineStep[] {
 export function buildTimelineHint(deal: DealDto, userId: string | undefined): string | null {
   const customer = isCustomer(deal, userId);
   const executor = isExecutor(deal, userId);
+
+  if (deal.status === DealStatus.DRAFT) {
+    if (customer) return 'Discuss terms in chat, edit the offer if needed, then lock escrow.';
+    return 'Discuss the offer in chat. The customer locks escrow after you both agree.';
+  }
 
   if (deal.status === DealStatus.RENEGOTIATION && deal.agreedAmount) {
     if (executor) {

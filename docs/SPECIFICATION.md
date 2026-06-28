@@ -8,7 +8,7 @@
 
 - **Product name:** Don Trust
 - **Status:** Demo MVP — TMA + API; real testnet escrow when `MOCK_BLOCKCHAIN=false` (TON + USDT Jetton)
-- **Summary:** P2P escrow на TON. **TMA** — сделки, чат, действия; **archive forum + topics** — shadow для арбитража. Чат открывается после **обоих залогов**. AI-арбитры + апелляция. Залог исполнителя N%.
+- **Summary:** P2P escrow на TON. **TMA** — оферы, сделки, чат, действия; **archive forum + topics** — shadow для арбитража активных сделок. Ранний чат на стадии offer — TMA-only; archive topic создаётся после **обоих залогов**. AI-арбитры + апелляция. Залог исполнителя N%.
 
 ### Problem
 
@@ -76,10 +76,11 @@
 
 ### Deal lifecycle
 
-1. **Заказчик** создаёт сделку (**дедлайн обязателен**), блокирует **escrow**, ждёт исполнителя
-2. **Исполнитель** принимает приглашение, блокирует **залог (N%)**
-3. **Оба залога on-chain** → сделка **активна** → **TMA chat** + **archive topic** (`createForumTopic`)
-4. **Активная сделка:** чат в TMA, файлы, результат, приёмка
+1. **Заказчик** создаёт **offer** (**дедлайн обязателен**) без блокировки escrow
+2. **Offer:** заказчик и приглашённый исполнитель обсуждают условия в **TMA-only chat**; заказчик может изменить сумму/условия или отменить offer
+3. **Договорились:** заказчик блокирует **escrow**; исполнитель принимает приглашение и блокирует **залог (N%)**
+4. **Оба залога on-chain** → сделка **активна** → archive topic (`createForumTopic`) + дальнейший TMA chat
+5. **Активная сделка:** чат в TMA, файлы, результат, приёмка
 
 ### Deadline
 
@@ -111,7 +112,7 @@ Telegram Bot **не может** написать пользователю, ко
 | Исполнитель **уже в системе** (есть в базе, нажал Start) | Заказчик указывает **@username** → приглашение появляется в «Принять сделку» + push от бота |
 | Исполнитель **не в системе** | Заказчик указывает @username → создаётся **deeplink**; заказчик шарит ссылку; после Start + входа в TMA сделка видна в «Принять сделку» |
 
-Deeplink привязан к конкретной сделке. До принятия исполнителем escrow заказчика уже заблокирован.
+Deeplink привязан к конкретной сделке. Исполнитель может открыть offer и обсудить условия до блокировки escrow заказчиком. Escrow блокируется только после договорённости сторон.
 
 ### Payment renegotiation (приёмка)
 
@@ -178,8 +179,9 @@ Telegram Mini App — структура экранов от **Dashboard**.
 Dashboard
 ├─ Мои открытые сделки (список активных)
 ├─ Создать сделку (Заказчик)
-│  ├─ Форма (сумма, ТЗ, @username, **дедлайн**)
-│  ├─ Блокировка escrow
+│  ├─ Форма offer (сумма, ТЗ, @username, **дедлайн**)
+│  ├─ Offer chat / правка условий
+│  ├─ Блокировка escrow после договорённости
 │  └─ Ожидание исполнителя
 ├─ Принять сделку (Исполнитель)
 │  ├─ Список приглашений
@@ -324,6 +326,7 @@ flowchart TB
 
 | Status | Cell / route | Кто |
 |--------|--------------|-----|
+| `draft` | Chat, Deposit, Edit offer, Cancel offer | заказчик / приглашённый исполнитель |
 | `awaiting_customer_deposit` | Deposit | заказчик |
 | `awaiting_executor_deposit` | Deposit | исполнитель |
 | `active` … `disputed` | Chat | обе |
@@ -346,6 +349,7 @@ Terminal statuses (`completed`, `cancelled`) — только summary, без ac
 
 | `DealStatus` | Label |
 |--------------|-------|
+| `draft` | Offer |
 | `awaiting_customer_deposit` | Awaiting escrow |
 | `awaiting_executor` | Waiting for executor |
 | `awaiting_executor_deposit` | Awaiting deposit |
@@ -394,8 +398,9 @@ Terminal statuses (`completed`, `cancelled`) — только summary, без ac
 
 | Этап | Escrow заказчика | Залог исполнителя | Чат / topic |
 |------|------------------|-------------------|-------------|
-| Создание сделки | ✅ locked | — | ❌ |
-| Ожидание / приглашение | ✅ | — | ❌ |
+| Создание offer | — | — | ✅ TMA-only, без topic |
+| Переговоры / приглашение | — | — | ✅ TMA-only, без topic |
+| Escrow заказчика заблокирован | ✅ locked | — | ✅ TMA-only, без topic |
 | Исполнитель принял, залог pending | ✅ | pending | ❌ |
 | **Оба залога on-chain** | ✅ | ✅ | ✅ **TMA chat + archive topic** |
 
@@ -498,12 +503,13 @@ flowchart LR
 
 - **Telegram Mini App** с навигацией Dashboard (см. App navigation)
 - UI: нативная Telegram UI-библиотека + **кастомная палитра Don Trust**
-- **Создать сделку:** форма (**обязательный дедлайн**), @username, блокировка escrow
+- **Создать offer:** форма (**обязательный дедлайн**), @username; блокировка escrow после договорённости
+- **Offer до escrow:** ранний TMA-only чат, редактирование условий заказчиком, отмена без refund
 - **Auto-release:** 7 дней после дедлайна без действий заказчика → escrow исполнителю
 - **Приглашение:** in-app для известных пользователей; **deeplink** для новых (до Start)
 - **Принять сделку:** список приглашений, просмотр ТЗ, блокировка залога исполнителя (N%)
 - **Dashboard:** список **открытых сделок**
-- **TMA chat** после **обоих залогов** on-chain; mirror в archive topic
+- **TMA chat** на стадии offer для переговоров; mirror в archive topic только после **обоих залогов** on-chain
 - **ARCHIVE_FORUM_LIST_IDS** + backend routing по free topic slots (~1000/forum)
 - **Без deal group**, **без service user**
 - Archive: mirror, edits, lazy AI summary; 30-day topic retention
@@ -515,6 +521,7 @@ flowchart LR
 - **Админ-панель:** настройка N% залога; очередь апелляций и эскалаций; финальное решение
 - **Allowlist админов**
 - Депозиты: escrow заказчика + залог исполнителя; **TON** или **USDT Jetton**
+- Отмена до `active`: только заказчик; до escrow — без refund, после escrow — refund заказчику
 - AI-арбитраж: Gastón / Germán / Clemón; слайдеры 0–100% (заказчик) / 1–100% (исполнитель)
 - TON Connect (кошелёк из Mini App)
 
@@ -545,7 +552,7 @@ _High-level components, data flow, technology stack._
 | Admin UI | `apps/admin` static site | Allowlist-gated; Telegram admin bot Mini App |
 | Admin auth | Allowlist | Доступ только пользователям из списка админов |
 | Platform | Telegram Bot + Mini App | Bot only; no MTProto service user |
-| Deal chat | TMA in-app chat | Открывается после обоих залогов |
+| Deal chat | TMA in-app chat | Ранний TMA-only chat на offer; archive topic после обоих залогов |
 | Shadow archive | Forum list + topics | `ARCHIVE_FORUM_LIST_IDS`; ~1000 topics/forum |
 | Blockchain | TON | Escrow + platform fee smart contracts |
 | Tokens | TON, USDT Jetton | Только эти два |
@@ -785,6 +792,18 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Deadline update:** oracle `updateDeadline` after chat agreement
 - **Alternatives considered:** FunC; single contract for all deals; permissionless auto-release; 0% partial release
 
+### ADR-0016 — Pre-deposit offer negotiation
+
+- **Date:** 2026-06-28
+- **Context:** Заказчик и исполнитель могут не договориться по цене/условиям; блокировать escrow до переговоров создаёт лишний refund flow и мешает гибкой договорённости.
+- **Decision:**
+  - Создание сделки стартует как **offer** (`draft`) без блокировки escrow
+  - На offer доступен ранний **TMA-only chat**; archive topic не создаётся до обоих депозитов
+  - Заказчик может редактировать сумму/условия offer до блокировки escrow
+  - Заказчик может отменить deal до `active`; до escrow это простой cancel, после customer escrow — refund заказчику
+  - Archive topic создаётся только после обоих депозитов; отменённые offer не занимают Telegram topics
+- **Alternatives considered:** Блокировать escrow до переговоров; создавать archive topic сразу на offer и удалять при cancel; отдельная сущность Offer вместо `draft`
+
 ---
 
 ## Open questions
@@ -798,7 +817,7 @@ _Unresolved items for future sessions._
 5. Юридическая модель (disclaimer, jurisdiction)
 6. ~~On-chain логика partial release, auto-release и распределения залога~~ — **ADR-0015**
 7. Срок апелляции после решения AI (лимит по времени?)
-8. ~~Отмена сделки: кто и на каком этапе может отменить~~ — customer до Active (ADR-0015); «Отменённые» в истории — backend UI
+8. ~~Отмена сделки: кто и на каком этапе может отменить~~ — customer до Active; до escrow без refund, после escrow refund заказчику (ADR-0015, ADR-0016)
 9. Срок жизни invite/deeplink ссылок (формат зафиксирован: `startapp=deal_{id}`, `start=inv_{dealId}`)
 10. ~~Минимальный % при partial pay~~ — **min 1%** executor (ADR-0015)
 
@@ -832,3 +851,4 @@ _Unresolved items for future sessions._
 | 2026-06-27 | Grace period end-to-end (API cron fixes, TMA accept/dispute in grace, dynamic countdown); API↔TON bridge scaffold (escrow deploy, oracle auto-release/resolve) |
 | 2026-06-27 | TMA UI: убраны mock-кнопки и лейблы; единые CTA (Create deal, Lock escrow, Full payment); депозиты через confirm endpoint; escrow retry + wallet-connect redeploy; silent mock fallback удалён |
 | 2026-06-27 | Fix per-deal escrow deploy on Render: contracts:build in API CI, copy EscrowFactory.compiled.json to dist/assets; explicit deploy errors; W5-derived oracle/treasury for address compute |
+| 2026-06-28 | Pre-deposit offer negotiation: early TMA-only chat, editable offer terms, customer cancel/refund before active (ADR-0016) |

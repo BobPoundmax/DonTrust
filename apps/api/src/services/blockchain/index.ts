@@ -199,4 +199,18 @@ export async function resolveOnChainDispute(
   }
 }
 
+export async function cancelOnChainDeal(deal: {
+  id: string;
+  escrowContractAddress: string | null;
+}): Promise<string | null> {
+  if (!usesOnChainEscrow(deal)) return null;
+  try {
+    const txRef = await getEscrowBackend().cancelDeal(deal);
+    return txRef?.txHash ?? null;
+  } catch (err) {
+    console.error('[blockchain] cancel failed', deal.id, err);
+    throw err;
+  }
+}
+
 export type { EscrowBackend, EscrowTxRef } from './types.js';

@@ -28,8 +28,16 @@ export function DealActionCells({ deal, userId }: DealActionCellsProps) {
   if (canAccessDeposit(deal, userId)) {
     actions.push({
       to: 'deposit',
-      label: 'Lock deposit',
-      subtitle: deal.status === 'awaiting_customer_deposit' ? 'Customer escrow' : 'Executor deposit',
+      label:
+        deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
+          ? 'Lock escrow'
+          : 'Lock deposit',
+      subtitle:
+        deal.status === DealStatus.DRAFT
+          ? 'After you agree on terms'
+          : deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
+            ? 'Customer escrow'
+            : 'Executor deposit',
     });
   }
   if (canAccessChat(deal) && !isRenegotiation) {
