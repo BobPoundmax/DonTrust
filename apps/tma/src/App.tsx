@@ -16,10 +16,7 @@ import { DisputePage } from './pages/DisputePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { InvitesPage } from './pages/InvitesPage';
 import { Placeholder, Spinner } from '@telegram-apps/telegram-ui';
-import {
-  tonConnectActionsConfiguration,
-  tonConnectWalletsListConfiguration,
-} from './lib/tonConnectConfig';
+import { tonConnectActionsConfiguration } from './lib/tonConnectConfig';
 
 const manifestUrl = `${window.location.origin}/tonconnect-manifest.json`;
 
@@ -119,7 +116,6 @@ export function App() {
       manifestUrl={manifestUrl}
       uiPreferences={tonConnectUiPreferences}
       actionsConfiguration={tonConnectActionsConfiguration}
-      walletsListConfiguration={tonConnectWalletsListConfiguration}
     >
       <AppRoot appearance="dark" platform="base" className="dontrust-app-root">
         <AuthProvider>

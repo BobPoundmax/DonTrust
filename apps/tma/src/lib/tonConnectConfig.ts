@@ -1,5 +1,5 @@
 import { CHAIN, type SendTransactionRequest } from '@tonconnect/sdk';
-import type { ActionConfiguration, WalletsListConfiguration } from '@tonconnect/ui';
+import type { ActionConfiguration } from '@tonconnect/ui';
 import { Address } from '@ton/core';
 import { tonNetwork } from './tonConfig';
 import { tonConnectValidUntil } from './escrowMessages';
@@ -85,17 +85,3 @@ export const tonConnectActionsConfiguration: ActionConfiguration = (() => {
     ? { twaReturnUrl, returnStrategy: 'back' }
     : { returnStrategy: 'back' };
 })();
-
-export const tonConnectWalletsListConfiguration: WalletsListConfiguration = {
-  includeWallets: [
-    {
-      appName: 'telegram-wallet',
-      name: 'Wallet',
-      imageUrl: 'https://wallet.tg/images/logo-288.png',
-      aboutUrl: 'https://wallet.tg/',
-      universalLink: 'https://t.me/wallet?attach=wallet',
-      bridgeUrl: 'https://bridge.tonapi.io/bridge',
-      platforms: ['ios', 'android', 'macos', 'windows', 'linux'],
-    },
-  ],
-};
