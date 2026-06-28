@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
+import { useState } from 'react';
 import { Button, Spinner } from '@telegram-apps/telegram-ui';
 import { useAuth } from '../context/AuthContext';
 import { useWalletBalances } from '../hooks/useWalletBalances';
+import { useResolvedWalletAddress, useWalletSessionSync } from '../hooks/useWalletSessionSync';
 import { tonNetwork } from '../lib/tonConfig';
 import {
   expectedNetworkLabel,
@@ -10,12 +10,8 @@ import {
   walletNetworkMismatchMessage,
 } from '../lib/tonConnectConfig';
 import { walletConnectHint } from '../hooks/useTonConnectNetwork';
+import { formatWalletAddressShort } from '../lib/walletAddress';
 import { copyToClipboard } from '../lib/clipboard';
-
-function formatAddress(address: string): string {
-  if (address.length <= 14) return address;
-  return `${address.slice(0, 8)}…${address.slice(-6)}`;
-}
 
 function BalanceValue({ loading, error, value }: { loading: boolean; error: string | null; value: string }) {
   if (loading) return <Spinner size="s" />;
@@ -24,22 +20,14 @@ function BalanceValue({ loading, error, value }: { loading: boolean; error: stri
 }
 
 export function WalletBar() {
-  const wallet = useTonWallet();
-  const [tonConnectUI] = useTonConnectUI();
-  const { user, setWalletAddress } = useAuth();
+  const { setWalletAddress } = useAuth();
   const [copied, setCopied] = useState(false);
-
-  const address = wallet?.account.address ?? user?.walletAddress ?? null;
+  const { wallet, restoreDone, tonConnectUI } = useWalletSessionSync();
+  const address = useResolvedWalletAddress();
   const walletChain = wallet?.account.chain;
   const networkMismatch = Boolean(walletChain && !isWalletOnExpectedNetwork(walletChain));
   const { ton, usdt, loading, error, refresh } = useWalletBalances(address);
-
-  useEffect(() => {
-    const walletAddress = wallet?.account.address ?? null;
-    if (walletAddress !== user?.walletAddress) {
-      void setWalletAddress(walletAddress).catch(console.error);
-    }
-  }, [wallet?.account.address, user?.walletAddress, setWalletAddress]);
+  const sessionPending = !restoreDone && tonConnectUI.connected;
 
   const handleCopy = async () => {
     if (!address) return;
@@ -54,7 +42,7 @@ export function WalletBar() {
   };
 
   const handleDisconnect = () => {
-    void tonConnectUI.disconnect();
+    void tonConnectUI.disconnect().then(() => setWalletAddress(null));
   };
 
   return (
@@ -64,11 +52,18 @@ export function WalletBar() {
         <span className="wallet-bar-badge">{tonNetwork}</span>
       </div>
 
-      {address ? (
+      {sessionPending ? (
+        <div className="wallet-bar-row">
+          <Spinner size="s" />
+          <span className="hint-text">Restoring wallet session…</span>
+        </div>
+      ) : address ? (
         <>
           <div className="wallet-bar-row">
             <button type="button" className="copyable-link wallet-address" onClick={() => void handleCopy()}>
-              <span className="copyable-link-value wallet-address-value">{formatAddress(address)}</span>
+              <span className="copyable-link-value wallet-address-value">
+                {formatWalletAddressShort(address)}
+              </span>
               <span className="copyable-link-action wallet-address-action">{copied ? 'Copied' : 'Tap to copy'}</span>
             </button>
             <Button size="s" mode="outline" className="wallet-action-btn" onClick={handleDisconnect}>
@@ -120,7 +115,5 @@ export function WalletBar() {
 }
 
 export function useWalletConnected(): boolean {
-  const wallet = useTonWallet();
-  const { user } = useAuth();
-  return Boolean(wallet?.account.address ?? user?.walletAddress);
+  return Boolean(useResolvedWalletAddress());
 }

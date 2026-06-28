@@ -20,12 +20,14 @@ import {
   nanoToTonString,
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
+import { useResolvedWalletAddress } from '../../hooks/useWalletSessionSync';
 
 export function DealDepositPage() {
   const { id } = useParams<{ id: string }>();
   const { token, user } = useAuth();
   const walletConnected = useWalletConnected();
   const health = useHealth();
+  const resolvedWalletAddress = useResolvedWalletAddress();
   const [tonConnectUI] = useTonConnectUI();
   const wallet = useTonWallet();
   const { deal, setDeal, loading, error, refetch } = useDeal(id);
@@ -95,7 +97,7 @@ export function DealDepositPage() {
           setDeal(d);
         }
       } else if (deal.currency === Currency.USDT && deal.escrowContractAddress) {
-        const ownerAddress = user?.walletAddress;
+        const ownerAddress = resolvedWalletAddress;
         if (!ownerAddress) {
           throw new Error('Wallet address is required for USDT deposit');
         }
@@ -132,7 +134,7 @@ export function DealDepositPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [deal, health, id, refetch, setDeal, token, tonConnectUI, user?.walletAddress, wallet?.account.chain]);
+  }, [deal, health, id, refetch, resolvedWalletAddress, setDeal, token, tonConnectUI, wallet?.account.chain]);
 
   const retryEscrow = useCallback(async () => {
     if (!token || !id) return;
