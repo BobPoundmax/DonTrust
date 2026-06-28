@@ -9,7 +9,7 @@ import {
   isWalletOnExpectedNetwork,
   walletNetworkMismatchMessage,
 } from '../lib/tonConnectConfig';
-import { usePrepareTonConnect } from '../hooks/useTonConnectNetwork';
+import { walletConnectHint } from '../hooks/useTonConnectNetwork';
 import { copyToClipboard } from '../lib/clipboard';
 
 function formatAddress(address: string): string {
@@ -29,7 +29,6 @@ export function WalletBar() {
   const { user, setWalletAddress } = useAuth();
   const [copied, setCopied] = useState(false);
 
-  const prepareTonConnect = usePrepareTonConnect();
   const address = wallet?.account.address ?? user?.walletAddress ?? null;
   const walletChain = wallet?.account.chain;
   const networkMismatch = Boolean(walletChain && !isWalletOnExpectedNetwork(walletChain));
@@ -104,17 +103,17 @@ export function WalletBar() {
           {error && <p className="wallet-balance-hint hint-text">Balance unavailable</p>}
         </>
       ) : (
-        <Button
-          stretched
-          mode="bezeled"
-          className="wallet-connect-btn"
-          onClick={() => {
-            prepareTonConnect();
-            tonConnectUI.openModal();
-          }}
-        >
-          Connect wallet ({expectedNetworkLabel()})
-        </Button>
+        <>
+          <p className="hint-text wallet-connect-hint">{walletConnectHint()}</p>
+          <Button
+            stretched
+            mode="bezeled"
+            className="wallet-connect-btn"
+            onClick={() => tonConnectUI.openModal()}
+          >
+            Connect wallet ({expectedNetworkLabel()})
+          </Button>
+        </>
       )}
     </div>
   );
@@ -123,8 +122,5 @@ export function WalletBar() {
 export function useWalletConnected(): boolean {
   const wallet = useTonWallet();
   const { user } = useAuth();
-  if (wallet?.account.chain && !isWalletOnExpectedNetwork(wallet.account.chain)) {
-    return false;
-  }
-  return Boolean(user?.walletAddress);
+  return Boolean(wallet?.account.address ?? user?.walletAddress);
 }

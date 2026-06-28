@@ -20,7 +20,6 @@ import {
   tonConnectActionsConfiguration,
   tonConnectWalletsListConfiguration,
 } from './lib/tonConnectConfig';
-import { TonConnectNetworkGuard } from './hooks/useTonConnectNetwork';
 
 const manifestUrl = `${window.location.origin}/tonconnect-manifest.json`;
 
@@ -123,7 +122,6 @@ export function App() {
       walletsListConfiguration={tonConnectWalletsListConfiguration}
     >
       <AppRoot appearance="dark" platform="base" className="dontrust-app-root">
-        <TonConnectNetworkGuard />
         <AuthProvider>
           <BrowserRouter>
             <AppRoutes />
