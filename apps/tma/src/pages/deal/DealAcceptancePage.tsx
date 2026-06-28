@@ -11,7 +11,8 @@ import { useDeal } from '../../hooks/useDeal';
 import { requiresTonConnect, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessAcceptance, isCustomer, isExecutor } from '../../lib/dealRoutes';
-import { nanoToTonString, releaseFullPayloadBase64, tonConnectValidUntil } from '../../lib/escrowMessages';
+import { nanoToTonString, releaseFullPayloadBase64 } from '../../lib/escrowMessages';
+import { buildSendTransactionRequest } from '../../lib/tonConnectConfig';
 
 function CustomerAcceptanceActions({
   deal,
@@ -38,16 +39,15 @@ function CustomerAcceptanceActions({
 
   const fullPayment = async () => {
     if (tonConnect && deal.escrowContractAddress) {
-      await tonConnectUI.sendTransaction({
-        validUntil: tonConnectValidUntil(),
-        messages: [
+      await tonConnectUI.sendTransaction(
+        buildSendTransactionRequest([
           {
             address: deal.escrowContractAddress,
             amount: nanoToTonString(50_000_000n, Currency.TON),
             payload: releaseFullPayloadBase64(),
           },
-        ],
-      });
+        ]),
+      );
     }
     await api.acceptance(token, dealId, { type: 'full' });
   };

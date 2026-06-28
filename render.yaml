@@ -75,6 +75,8 @@ services:
         sync: false
       - key: VITE_TELEGRAM_TMA_APP_SHORT_NAME
         sync: false
+      - key: VITE_TON_NETWORK
+        value: testnet
       - key: VITE_USDT_JETTON_MASTER
         value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
     routes:

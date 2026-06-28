@@ -18,8 +18,8 @@ import {
   depositPercentAmount,
   executorDepositPayloadBase64,
   nanoToTonString,
-  tonConnectValidUntil,
 } from '../../lib/escrowMessages';
+import { buildSendTransactionRequest } from '../../lib/tonConnectConfig';
 
 export function DealDepositPage() {
   const { id } = useParams<{ id: string }>();
@@ -62,31 +62,29 @@ export function DealDepositPage() {
         if (isEscrow) {
           const escrowNano = amountToNano(deal.amount, Currency.TON);
           const gasNano = 50_000_000n;
-          const result = await tonConnectUI.sendTransaction({
-            validUntil: tonConnectValidUntil(),
-            messages: [
+          const result = await tonConnectUI.sendTransaction(
+            buildSendTransactionRequest([
               {
                 address: deal.escrowContractAddress,
                 amount: nanoToTonString(escrowNano + gasNano, Currency.TON),
                 payload: customerDepositPayloadBase64(),
               },
-            ],
-          });
+            ]),
+          );
           const d = await api.confirmCustomerDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         } else {
           const depositNano = depositPercentAmount(deal.amount, deal.depositPercent, Currency.TON);
           const gasNano = 50_000_000n;
-          const result = await tonConnectUI.sendTransaction({
-            validUntil: tonConnectValidUntil(),
-            messages: [
+          const result = await tonConnectUI.sendTransaction(
+            buildSendTransactionRequest([
               {
                 address: deal.escrowContractAddress,
                 amount: nanoToTonString(depositNano + gasNano, Currency.TON),
                 payload: executorDepositPayloadBase64(),
               },
-            ],
-          });
+            ]),
+          );
           const d = await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         }
@@ -103,16 +101,15 @@ export function DealDepositPage() {
           escrowContractAddress: deal.escrowContractAddress,
           amount,
         });
-        const result = await tonConnectUI.sendTransaction({
-          validUntil: tonConnectValidUntil(),
-          messages: [
+        const result = await tonConnectUI.sendTransaction(
+          buildSendTransactionRequest([
             {
               address: tx.jettonWalletAddress,
               amount: tx.tonAmount,
               payload: tx.payload,
             },
-          ],
-        });
+          ]),
+        );
         const d = isEscrow
           ? await api.confirmCustomerDeposit(token, id, { txHash: result.boc })
           : await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
