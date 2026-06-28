@@ -1,7 +1,7 @@
 import { Currency, DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useTonConnectUI } from '@tonconnect/ui-react';
+import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
@@ -12,7 +12,7 @@ import { requiresTonConnect, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessAcceptance, isCustomer, isExecutor } from '../../lib/dealRoutes';
 import { nanoToTonString, releaseFullPayloadBase64 } from '../../lib/escrowMessages';
-import { buildSendTransactionRequest } from '../../lib/tonConnectConfig';
+import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 
 function CustomerAcceptanceActions({
   deal,
@@ -35,10 +35,14 @@ function CustomerAcceptanceActions({
 }) {
   const health = useHealth();
   const [tonConnectUI] = useTonConnectUI();
+  const wallet = useTonWallet();
   const tonConnect = requiresTonConnect(health);
 
   const fullPayment = async () => {
     if (tonConnect && deal.escrowContractAddress) {
+      if (wallet?.account.chain && !isWalletOnExpectedNetwork(wallet.account.chain)) {
+        throw new Error(walletNetworkMismatchMessage());
+      }
       await tonConnectUI.sendTransaction(
         buildSendTransactionRequest([
           {

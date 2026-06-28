@@ -8,6 +8,19 @@ export function tonConnectChain(): CHAIN {
   return tonNetwork === 'mainnet' ? CHAIN.MAINNET : CHAIN.TESTNET;
 }
 
+export function expectedNetworkLabel(): string {
+  return tonNetwork === 'mainnet' ? 'Mainnet' : 'Testnet';
+}
+
+export function isWalletOnExpectedNetwork(walletChain: string | undefined): boolean {
+  if (!walletChain) return true;
+  return walletChain === tonConnectChain();
+}
+
+export function walletNetworkMismatchMessage(): string {
+  return `Wallet is on the wrong network. Open @wallet, switch to ${expectedNetworkLabel()}, then Disconnect and Connect again in Don Trust.`;
+}
+
 type TwaReturnUrl = ActionConfiguration['twaReturnUrl'];
 
 /** Return URL for TMA → @wallet → back to this Mini App (required for Telegram Wallet). */

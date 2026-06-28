@@ -1,7 +1,7 @@
 import { Currency, DealStatus } from '@dontrust/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { useTonConnectUI } from '@tonconnect/ui-react';
+import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealSummary } from '../../components/DealSummary';
@@ -19,7 +19,7 @@ import {
   executorDepositPayloadBase64,
   nanoToTonString,
 } from '../../lib/escrowMessages';
-import { buildSendTransactionRequest } from '../../lib/tonConnectConfig';
+import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 
 export function DealDepositPage() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +27,7 @@ export function DealDepositPage() {
   const walletConnected = useWalletConnected();
   const health = useHealth();
   const [tonConnectUI] = useTonConnectUI();
+  const wallet = useTonWallet();
   const { deal, setDeal, loading, error, refetch } = useDeal(id);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -46,6 +47,11 @@ export function DealDepositPage() {
         setActionError(
           'Escrow contract is not ready. Ask the executor to open Don Trust and connect a wallet, then tap Retry.',
         );
+        return;
+      }
+
+      if (tonConnect && wallet?.account.chain && !isWalletOnExpectedNetwork(wallet.account.chain)) {
+        setActionError(walletNetworkMismatchMessage());
         return;
       }
 
@@ -117,11 +123,16 @@ export function DealDepositPage() {
       }
       await refetch();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Deposit failed');
+      const message = e instanceof Error ? e.message : 'Deposit failed';
+      if (message.toLowerCase().includes('wrong network')) {
+        setActionError(walletNetworkMismatchMessage());
+      } else {
+        setActionError(message);
+      }
     } finally {
       setActionLoading(false);
     }
-  }, [deal, health, id, refetch, setDeal, token, tonConnectUI, user?.walletAddress]);
+  }, [deal, health, id, refetch, setDeal, token, tonConnectUI, user?.walletAddress, wallet?.account.chain]);
 
   const retryEscrow = useCallback(async () => {
     if (!token || !id) return;
