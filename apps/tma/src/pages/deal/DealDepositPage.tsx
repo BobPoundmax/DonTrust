@@ -12,15 +12,51 @@ import { requiresTonConnect, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessDeposit } from '../../lib/dealRoutes';
 import {
+  TON_ACTION_BUFFER_NANO,
   amountToNano,
   buildUsdtDepositTransaction,
   customerDepositPayloadBase64,
   depositPercentAmount,
   executorDepositPayloadBase64,
+  formatChainAmount,
   nanoToTonString,
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 import { useResolvedWalletAddress } from '../../hooks/useWalletSessionSync';
+
+function confirmTonLock(params: {
+  title: string;
+  lockedAmount: string;
+  totalAmount: string;
+  bufferAmount: string;
+  escrowAddress: string;
+}): Promise<boolean> {
+  const message = [
+    `Wallet will show ${params.totalAmount} TON.`,
+    `This includes ${params.lockedAmount} TON for escrow plus up to ${params.bufferAmount} TON for TON network/storage execution.`,
+    '@wallet may show "Transaction verification failed" because this is a testnet escrow contract.',
+    `Proceed only if the recipient is the escrow address shown in Don Trust: ${params.escrowAddress}`,
+  ].join('\n\n');
+
+  const showPopup = window.Telegram?.WebApp?.showPopup;
+  if (showPopup) {
+    return new Promise((resolve) => {
+      showPopup(
+        {
+          title: params.title,
+          message,
+          buttons: [
+            { id: 'confirm', type: 'default', text: 'Continue' },
+            { id: 'cancel', type: 'cancel', text: 'Cancel' },
+          ],
+        },
+        (buttonId?: string) => resolve(buttonId === 'confirm'),
+      );
+    });
+  }
+
+  return Promise.resolve(window.confirm(message));
+}
 
 export function DealDepositPage() {
   const { id } = useParams<{ id: string }>();
@@ -69,12 +105,21 @@ export function DealDepositPage() {
       if (deal.currency === Currency.TON && deal.escrowContractAddress) {
         if (isEscrow) {
           const escrowNano = amountToNano(deal.amount, Currency.TON);
-          const gasNano = 50_000_000n;
+          const totalNano = escrowNano + TON_ACTION_BUFFER_NANO;
+          const confirmed = await confirmTonLock({
+            title: 'Lock escrow?',
+            lockedAmount: formatChainAmount(escrowNano, Currency.TON),
+            totalAmount: formatChainAmount(totalNano, Currency.TON),
+            bufferAmount: formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON),
+            escrowAddress: deal.escrowContractAddress,
+          });
+          if (!confirmed) return;
+
           const result = await tonConnectUI.sendTransaction(
             buildSendTransactionRequest([
               {
                 address: deal.escrowContractAddress,
-                amount: nanoToTonString(escrowNano + gasNano, Currency.TON),
+                amount: nanoToTonString(totalNano, Currency.TON),
                 payload: customerDepositPayloadBase64(),
               },
             ]),
@@ -83,12 +128,21 @@ export function DealDepositPage() {
           setDeal(d);
         } else {
           const depositNano = depositPercentAmount(deal.amount, deal.depositPercent, Currency.TON);
-          const gasNano = 50_000_000n;
+          const totalNano = depositNano + TON_ACTION_BUFFER_NANO;
+          const confirmed = await confirmTonLock({
+            title: 'Lock deposit?',
+            lockedAmount: formatChainAmount(depositNano, Currency.TON),
+            totalAmount: formatChainAmount(totalNano, Currency.TON),
+            bufferAmount: formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON),
+            escrowAddress: deal.escrowContractAddress,
+          });
+          if (!confirmed) return;
+
           const result = await tonConnectUI.sendTransaction(
             buildSendTransactionRequest([
               {
                 address: deal.escrowContractAddress,
-                amount: nanoToTonString(depositNano + gasNano, Currency.TON),
+                amount: nanoToTonString(totalNano, Currency.TON),
                 payload: executorDepositPayloadBase64(),
               },
             ]),
@@ -203,6 +257,10 @@ export function DealDepositPage() {
   const depositAmount = isEscrow
     ? `${deal.amount} ${deal.currency}`
     : `${deal.depositPercent}% of ${deal.amount} ${deal.currency}`;
+  const tonBufferHint =
+    tonConnect && deal.currency === Currency.TON
+      ? `Wallet may show ${formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON)} TON more for network/storage execution.`
+      : null;
 
   return (
     <div className="app-shell">
@@ -214,6 +272,7 @@ export function DealDepositPage() {
         <p>
           {isEscrow ? 'Amount to lock:' : 'Deposit due:'} {depositAmount}
         </p>
+        {tonBufferHint && <p className="hint-text">{tonBufferHint}</p>}
         {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
         {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
         {escrowPending && (

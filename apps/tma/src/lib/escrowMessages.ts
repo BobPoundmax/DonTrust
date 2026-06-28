@@ -1,11 +1,12 @@
 import { beginCell, Address } from '@ton/core';
-import { Currency, amountToChainUnits, depositPercentUnits } from '@dontrust/shared';
+import { Currency, amountToChainUnits, chainUnitsToAmount, depositPercentUnits } from '@dontrust/shared';
 import { tonApiBaseUrl, tonApiHeaders, usdtJettonMaster } from './tonConfig';
 
 const OPCODE_CUSTOMER_DEPOSIT = 2098527473;
 const OPCODE_EXECUTOR_DEPOSIT = 3094651835;
 const OPCODE_RELEASE_FULL = 2687342751;
 const JETTON_TRANSFER_OPCODE = 0xf8a7ea5;
+export const TON_ACTION_BUFFER_NANO = 10_000_000n;
 
 export function customerDepositPayloadBase64(): string {
   return beginCell().storeUint(OPCODE_CUSTOMER_DEPOSIT, 32).endCell().toBoc().toString('base64');
@@ -26,6 +27,10 @@ export function amountToNano(amount: string, currency: Currency = Currency.TON):
 /** TonConnect `amount` must be nanocoins as a decimal integer string (e.g. "250000000"). */
 export function nanoToTonString(nano: bigint, _currency: Currency = Currency.TON): string {
   return nano.toString();
+}
+
+export function formatChainAmount(units: bigint, currency: Currency = Currency.TON): string {
+  return chainUnitsToAmount(units, currency);
 }
 
 export function depositPercentAmount(
