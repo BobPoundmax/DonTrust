@@ -37,6 +37,58 @@ export function useWalletSessionSync() {
     }).catch(() => {});
     // #endregion
 
+    void tonConnectUI.getWallets().then((wallets) => {
+      if (disposed) return;
+      const telegramWallets = wallets.filter((walletInfo) => {
+        const candidate = JSON.stringify(walletInfo).toLowerCase();
+        return candidate.includes('telegram') || candidate.includes('wallet.tg') || candidate.includes('t.me/wallet');
+      });
+
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'ab1b0b' },
+        body: JSON.stringify({
+          sessionId: 'ab1b0b',
+          runId: 'wallet-connect-modal',
+          hypothesisId: 'N',
+          location: 'useWalletSessionSync.ts:getWallets',
+          message: 'Telegram wallet entries loaded',
+          data: {
+            count: telegramWallets.length,
+            entries: telegramWallets.map((walletInfo) => ({
+              appName: 'appName' in walletInfo ? walletInfo.appName : undefined,
+              name: walletInfo.name,
+              universalLink: 'universalLink' in walletInfo ? walletInfo.universalLink : undefined,
+              bridgeUrl: 'bridgeUrl' in walletInfo ? walletInfo.bridgeUrl : undefined,
+              platforms: walletInfo.platforms,
+            })),
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
+    }).catch((err) => {
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'ab1b0b' },
+        body: JSON.stringify({
+          sessionId: 'ab1b0b',
+          runId: 'wallet-connect-modal',
+          hypothesisId: 'N',
+          location: 'useWalletSessionSync.ts:getWalletsError',
+          message: 'Failed to load TonConnect wallets',
+          data: {
+            name: err instanceof Error ? err.name : null,
+            message: err instanceof Error ? err.message : String(err),
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
+    });
+
     const syncAddress = (next: string | null) => {
       const normalized = normalizeWalletAddress(next);
       const stored = normalizeWalletAddress(userRef.current?.walletAddress ?? null);

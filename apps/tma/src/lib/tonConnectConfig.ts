@@ -93,7 +93,7 @@ export const tonConnectWalletsListConfiguration: WalletsListConfiguration = {
       name: 'Wallet',
       imageUrl: 'https://wallet.tg/images/logo-288.png',
       aboutUrl: 'https://wallet.tg/',
-      universalLink: 'https://t.me/wallet/start',
+      universalLink: 'https://t.me/wallet?attach=wallet',
       bridgeUrl: 'https://bridge.tonapi.io/bridge',
       platforms: ['ios', 'android', 'macos', 'windows', 'linux'],
     },
