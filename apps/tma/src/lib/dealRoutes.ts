@@ -17,6 +17,17 @@ export function isExecutor(deal: DealDto, userId: string | undefined): boolean {
   return Boolean(userId && deal.executorId === userId);
 }
 
+export function isInvitee(
+  deal: DealDto,
+  user: { username?: string | null } | null | undefined,
+): boolean {
+  if (!user?.username) return false;
+  const inviteVisibleStatuses: DealStatus[] = [DealStatus.DRAFT, DealStatus.AWAITING_EXECUTOR];
+  if (!inviteVisibleStatuses.includes(deal.status as DealStatus)) return false;
+  const username = user.username.replace(/^@/, '').toLowerCase();
+  return username === deal.executorUsername.toLowerCase();
+}
+
 export function canAccessChat(deal: DealDto): boolean {
   return CHAT_STATUSES.includes(deal.status as DealStatus);
 }

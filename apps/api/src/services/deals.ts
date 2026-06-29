@@ -619,6 +619,30 @@ export async function cancelDeal(dealId: string, userId: string) {
   return toDealDto(updated);
 }
 
+export async function declineOffer(dealId: string, userId: string) {
+  const deal = await getDealForUser(dealId, userId);
+  if (deal.status !== DealStatus.DRAFT) {
+    throw new HTTPException(400, { message: 'Can only decline offers before escrow is locked' });
+  }
+  if (deal.customerId === userId) {
+    throw new HTTPException(403, { message: 'Only invited executor can decline' });
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const username = user.username?.toLowerCase();
+  if (!username || normalizeUsername(username) !== deal.executorUsername) {
+    throw new HTTPException(403, { message: 'Not invited as executor' });
+  }
+
+  const updated = await prisma.deal.update({
+    where: { id: deal.id },
+    data: { status: DealStatus.CANCELLED, ...closedAtNow() },
+    include: { customer: true, executor: true },
+  });
+
+  return toDealDto(updated);
+}
+
 export async function listMessages(dealId: string, userId: string) {
   const deal = await getDealForUser(dealId, userId);
   assertChatAvailable(deal.status);

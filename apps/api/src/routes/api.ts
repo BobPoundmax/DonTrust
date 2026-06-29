@@ -25,6 +25,7 @@ import {
   addDisputeEvidence,
   appealDispute,
   cancelDeal,
+  declineOffer,
   confirmCustomerDeposit,
   confirmExecutorDeposit,
   createDeal,
@@ -205,6 +206,11 @@ app.post('/deals/:id/escrow/retry', async (c) => {
 
 app.post('/deals/:id/cancel', async (c) => {
   const deal = await cancelDeal(c.req.param('id'), c.get('userId'));
+  return c.json(deal);
+});
+
+app.post('/deals/:id/decline', async (c) => {
+  const deal = await declineOffer(c.req.param('id'), c.get('userId'));
   return c.json(deal);
 });
 

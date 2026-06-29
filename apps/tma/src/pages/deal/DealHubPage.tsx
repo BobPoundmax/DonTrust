@@ -12,7 +12,7 @@ import { NavLinks } from '../../components/NavLinks';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
-import { graceDaysRemaining, isCustomer, isExecutor } from '../../lib/dealRoutes';
+import { graceDaysRemaining, isCustomer, isExecutor, isInvitee } from '../../lib/dealRoutes';
 
 function toDateTimeLocalValue(value: string): string {
   const date = new Date(value);
@@ -47,6 +47,40 @@ export function DealHubPage() {
       setActionError(e instanceof Error ? e.message : 'Action failed');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const confirmDeclineOffer = () => {
+    const tg = window.Telegram?.WebApp;
+    const message = 'This offer will be declined and closed. This cannot be undone.';
+    if (tg?.showPopup) {
+      tg.showPopup(
+        {
+          title: 'Decline offer?',
+          message,
+          buttons: [
+            { id: 'decline', type: 'destructive', text: 'Decline offer' },
+            { id: 'keep', type: 'default', text: 'Keep' },
+          ],
+        },
+        (buttonId?: string) => {
+          if (buttonId === 'decline') {
+            void runAction(async () => {
+              if (!token || !id) return;
+              const d = await api.declineOffer(token, id);
+              setDeal(d);
+            });
+          }
+        },
+      );
+      return;
+    }
+    if (window.confirm('Decline this offer?')) {
+      void runAction(async () => {
+        if (!token || !id) return;
+        const d = await api.declineOffer(token, id);
+        setDeal(d);
+      });
     }
   };
 
@@ -123,6 +157,7 @@ export function DealHubPage() {
 
   const customer = isCustomer(deal, user?.id);
   const executor = isExecutor(deal, user?.id);
+  const invitee = isInvitee(deal, user);
 
   return (
     <div className="app-shell">
@@ -193,12 +228,15 @@ export function DealHubPage() {
         </Section>
       )}
 
-      {deal.status === DealStatus.DRAFT && !customer && (
+      {deal.status === DealStatus.DRAFT && invitee && (
         <Section header="Offer">
           <div className="section-body">
             <p>Discuss terms in chat. The customer will lock escrow after you both agree.</p>
             <Button stretched onClick={() => navigate(`/deals/${id}/chat`)}>
               Open chat
+            </Button>
+            <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmDeclineOffer}>
+              Decline offer
             </Button>
           </div>
         </Section>

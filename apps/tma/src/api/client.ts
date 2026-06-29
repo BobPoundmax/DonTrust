@@ -114,6 +114,12 @@ export const api = {
       token,
     }),
 
+  declineOffer: (token: string, id: string) =>
+    request<import('@dontrust/shared').DealDto>(`/deals/${id}/decline`, {
+      method: 'POST',
+      token,
+    }),
+
   listMessages: (token: string, id: string) =>
     request<import('@dontrust/shared').MessageDto[]>(`/deals/${id}/messages`, {
       token,
