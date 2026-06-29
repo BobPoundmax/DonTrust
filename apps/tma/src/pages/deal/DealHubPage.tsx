@@ -12,7 +12,13 @@ import { NavLinks } from '../../components/NavLinks';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
-import { graceDaysRemaining, isCustomer, isExecutor, isInvitee } from '../../lib/dealRoutes';
+import {
+  canCustomerCancelDeal,
+  graceDaysRemaining,
+  isCustomer,
+  isExecutor,
+  isInvitee,
+} from '../../lib/dealRoutes';
 
 function toDateTimeLocalValue(value: string): string {
   const date = new Date(value);
@@ -256,6 +262,23 @@ export function DealHubPage() {
           </div>
         </Section>
       )}
+
+      {canCustomerCancelDeal(deal, user?.id) &&
+        (deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT ||
+          deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT) && (
+          <Section header="Cancel">
+            <div className="section-body">
+              <p>
+                {deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT
+                  ? 'Executor has not locked their deposit yet. You can cancel and get your escrow back.'
+                  : 'You can cancel before escrow is locked on-chain.'}
+              </p>
+              <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
+                Cancel deal
+              </Button>
+            </div>
+          </Section>
+        )}
 
       {deal.status === DealStatus.AWAITING_EXECUTOR && !customer && (
         <Section header="Invitation">

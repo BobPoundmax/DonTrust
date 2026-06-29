@@ -28,6 +28,7 @@ import {
   verifyReleaseCompleteOnChain,
   releaseOnChainPartial,
 } from './blockchain/index.js';
+import { fetchDealEscrowState } from './blockchain/contractState.js';
 import {
   depositAmount,
   mockTxHash,
@@ -575,8 +576,51 @@ export async function mockExecutorDeposit(dealId: string, userId: string) {
   return toDealDto(updated);
 }
 
+async function customerEscrowLockedOnChain(deal: {
+  escrowContractAddress: string | null;
+}): Promise<boolean> {
+  if (!usesOnChainEscrow(deal)) return false;
+  return verifyCustomerDepositOnChain(deal);
+}
+
+const PRE_ACTIVE_SYNC_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
+  DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+  DealStatus.AWAITING_EXECUTOR,
+  DealStatus.AWAITING_EXECUTOR_DEPOSIT,
+];
+
+export async function reconcileDealStatusWithChain(
+  deal: Prisma.DealGetPayload<{ include: { customer: true; executor: true } }>,
+) {
+  if (config.mockBlockchain || !deal.escrowContractAddress) return deal;
+  if (!PRE_ACTIVE_SYNC_STATUSES.includes(deal.status as DealStatus)) return deal;
+
+  const chain = await fetchDealEscrowState(deal.escrowContractAddress);
+  if (!chain) return deal;
+
+  let nextStatus: DealStatus | null = null;
+  if (chain.customerDeposited && chain.executorDeposited) {
+    nextStatus = DealStatus.ACTIVE;
+  } else if (chain.customerDeposited && deal.executorId) {
+    nextStatus = DealStatus.AWAITING_EXECUTOR_DEPOSIT;
+  } else if (chain.customerDeposited) {
+    nextStatus = DealStatus.AWAITING_EXECUTOR;
+  } else if (deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+    nextStatus = DealStatus.DRAFT;
+  }
+
+  if (!nextStatus || nextStatus === deal.status) return deal;
+
+  return prisma.deal.update({
+    where: { id: deal.id },
+    data: { status: nextStatus },
+    include: { customer: true, executor: true },
+  });
+}
+
 export async function cancelDeal(dealId: string, userId: string) {
-  const deal = await getDealForUser(dealId, userId);
+  const deal = await reconcileDealStatusWithChain(await getDealForUser(dealId, userId));
   if (deal.customerId !== userId) {
     throw new HTTPException(403, { message: 'Only customer can cancel' });
   }
@@ -592,9 +636,7 @@ export async function cancelDeal(dealId: string, userId: string) {
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = user.walletAddress;
-  const needsRefund =
-    deal.status === DealStatus.AWAITING_EXECUTOR ||
-    deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT;
+  const needsRefund = await customerEscrowLockedOnChain(deal);
   const onChainRefundTx = needsRefund ? await cancelOnChainDeal(deal) : null;
 
   const updated = await prisma.$transaction(async (tx) => {

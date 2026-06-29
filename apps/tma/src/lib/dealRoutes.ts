@@ -86,3 +86,17 @@ export function graceDaysRemaining(deal: DealDto): number | null {
 export function isTerminalStatus(deal: DealDto): boolean {
   return deal.status === DealStatus.COMPLETED || deal.status === DealStatus.CANCELLED;
 }
+
+const CUSTOMER_CANCELLABLE_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
+  DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+  DealStatus.AWAITING_EXECUTOR,
+  DealStatus.AWAITING_EXECUTOR_DEPOSIT,
+];
+
+export function canCustomerCancelDeal(deal: DealDto, userId: string | undefined): boolean {
+  return (
+    isCustomer(deal, userId) &&
+    CUSTOMER_CANCELLABLE_STATUSES.includes(deal.status as DealStatus)
+  );
+}

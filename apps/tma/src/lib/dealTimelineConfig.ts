@@ -73,7 +73,8 @@ const TRUNK_STEPS: TimelineStepDef[] = [
   },
   {
     key: 'escrow',
-    label: 'Escrow locked',
+    label: (d) =>
+      d.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT ? 'Lock escrow' : 'Escrow locked',
     variant: 'trunk',
     reached: (d) =>
       d.status !== DealStatus.DRAFT && d.status !== DealStatus.AWAITING_CUSTOMER_DEPOSIT,
@@ -198,6 +199,13 @@ export function buildTimelineHint(deal: DealDto, userId: string | undefined): st
   if (deal.status === DealStatus.DRAFT) {
     if (customer) return 'Discuss terms in chat, edit the offer if needed, then lock escrow.';
     return 'Discuss the offer in chat. The customer locks escrow after you both agree.';
+  }
+
+  if (deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
+    if (customer) {
+      return 'Escrow contract is ready. Lock escrow to continue, or cancel if you changed your mind.';
+    }
+    return 'Customer is locking escrow.';
   }
 
   if (deal.status === DealStatus.RENEGOTIATION && deal.agreedAmount) {

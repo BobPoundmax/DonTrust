@@ -33,6 +33,7 @@ import {
   editMessage,
   executorAgreeRenegotiation,
   getDealForUser,
+  reconcileDealStatusWithChain,
   getDispute,
   getMessageAttachment,
   listDealsForUser,
@@ -160,7 +161,9 @@ app.post('/deals', async (c) => {
 
 app.get('/deals/:id', async (c) => {
   const userId = c.get('userId');
-  const deal = await getDealForUser(c.req.param('id'), userId);
+  const deal = await reconcileDealStatusWithChain(
+    await getDealForUser(c.req.param('id'), userId),
+  );
   return c.json(await enrichDealDto(deal));
 });
 
