@@ -11,7 +11,7 @@ function copyDealId(dealId: string) {
         tg.showPopup({
           title: 'Copied',
           message: dealId,
-          buttons: [{ type: 'ok' }],
+          buttons: [{ type: 'ok', text: 'OK' }],
         });
       } else if (tg?.showAlert) {
         tg.showAlert(dealId);
