@@ -66,6 +66,9 @@ export function DisputeDetailPage() {
       </nav>
 
       <h1>{deal.title}</h1>
+      <p className="muted deal-id-admin">
+        Deal ID: <code>{deal.id}</code>
+      </p>
       <p className="muted">
         {deal.amount} {deal.currency} · initiator slider {dispute.sliderPercent}%
       </p>

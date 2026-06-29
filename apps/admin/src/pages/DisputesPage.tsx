@@ -64,7 +64,8 @@ export function DisputesPage() {
               <li key={d.dealId} className="card">
                 <strong>{d.dealTitle}</strong>
                 <p className="muted">
-                  {d.dealAmount} {d.dealCurrency} · since {new Date(d.aiProviderErrorAt).toLocaleString()}
+                  ID {d.dealId} · {d.dealAmount} {d.dealCurrency} · since{' '}
+                  {new Date(d.aiProviderErrorAt).toLocaleString()}
                 </p>
                 {d.aiProviderErrorDetail && (
                   <p className="error-text">{d.aiProviderErrorDetail.slice(0, 300)}</p>
@@ -98,7 +99,7 @@ export function DisputesPage() {
                 <Link to={`/disputes/${d.dealId}`} className="list-item">
                   <strong>{d.dealTitle}</strong>
                   <span className="muted">
-                    {d.dealAmount} {d.dealCurrency} · slider {d.sliderPercent}%
+                    ID {d.dealId} · {d.dealAmount} {d.dealCurrency} · slider {d.sliderPercent}%
                   </span>
                   {d.appealReason && <span className="muted">Appeal: {d.appealReason}</span>}
                 </Link>

@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Spinner } from '@telegram-apps/telegram-ui';
 import { DealStatus, type MessageDto } from '@dontrust/shared';
 import { api } from '../../api/client';
+import { DealIdLine } from '../../components/DealIdLine';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
@@ -195,6 +196,7 @@ export function DealChatPage() {
   return (
     <div className="app-shell chat-page">
       <h1 className="page-title">{deal.title}</h1>
+      <DealIdLine dealId={deal.id} className="deal-id-line--compact" />
 
       <div className="chat-box chat-box-full">
         {messages.length === 0 && <p className="timeline-hint">No messages yet.</p>}

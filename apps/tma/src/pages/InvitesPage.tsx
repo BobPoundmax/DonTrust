@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Cell, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import type { DealDto } from '@dontrust/shared';
 import { api } from '../api/client';
+import { dealIdListPrefix } from '../components/DealIdLine';
 import { NavLinks, statusLabel } from '../components/NavLinks';
 import { WalletBar } from '../components/WalletBar';
 import { useAuth } from '../context/AuthContext';
@@ -40,7 +41,7 @@ export function InvitesPage() {
           {invites.map((deal) => (
             <Link key={deal.id} to={`/deals/${deal.id}`}>
               <Cell
-                subtitle={`${deal.amount} ${deal.currency} from @${deal.customer?.username ?? 'customer'}`}
+                subtitle={`${dealIdListPrefix(deal.id)} · ${deal.amount} ${deal.currency} from @${deal.customer?.username ?? 'customer'}`}
                 description={statusLabel(deal.status)}
               >
                 {deal.title}

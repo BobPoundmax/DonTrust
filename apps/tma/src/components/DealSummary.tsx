@@ -1,5 +1,6 @@
 import { Section } from '@telegram-apps/telegram-ui';
 import type { DealDto } from '@dontrust/shared';
+import { DealIdLine } from './DealIdLine';
 import { formatExecutorLabel, formatParticipant } from '../lib/formatParticipant';
 import { statusLabel } from '../lib/statusLabels';
 
@@ -11,6 +12,7 @@ export function DealSummary({ deal }: DealSummaryProps) {
   return (
     <Section header="Details">
       <div className="section-body">
+        <DealIdLine dealId={deal.id} />
         <p>
           <span className="status-badge">{statusLabel(deal.status)}</span>
         </p>

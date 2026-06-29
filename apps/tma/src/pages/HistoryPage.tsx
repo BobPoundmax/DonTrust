@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Cell, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import type { DealDto } from '@dontrust/shared';
 import { api } from '../api/client';
+import { dealIdListPrefix } from '../components/DealIdLine';
 import { NavLinks, statusLabel } from '../components/NavLinks';
 import { useAuth } from '../context/AuthContext';
 
@@ -28,7 +29,10 @@ export function HistoryPage() {
         <div className="list-section">
           {deals.map((deal) => (
             <Link key={deal.id} to={`/deals/${deal.id}`}>
-              <Cell subtitle={`${deal.amount} ${deal.currency}`} description={statusLabel(deal.status)}>
+              <Cell
+                subtitle={`${dealIdListPrefix(deal.id)} · ${deal.amount} ${deal.currency}`}
+                description={statusLabel(deal.status)}
+              >
                 {deal.title}
               </Cell>
             </Link>

@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
 import { DisputeStatus, type DealDto, type DisputeDto, type DisputeEvidenceDto } from '@dontrust/shared';
 import { api } from '../api/client';
+import { DealIdLine } from '../components/DealIdLine';
 import { useAuth } from '../context/AuthContext';
 import { useTelegramBackButton } from '../hooks/useTelegramBackButton';
 
@@ -140,6 +141,7 @@ export function DisputePage() {
   return (
     <div className="app-shell">
       <h1 className="page-title">Dispute</h1>
+      <DealIdLine dealId={deal.id} />
 
       <Section header={deal.title}>
         <p>Slider position: {dispute.sliderPercent}%</p>
