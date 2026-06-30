@@ -222,9 +222,6 @@ export function DealHubPage() {
                 <Button stretched onClick={startEditingOffer}>
                   Edit offer
                 </Button>
-                <Button stretched mode="bezeled" onClick={() => navigate(`/deals/${id}/deposit`)}>
-                  Lock escrow
-                </Button>
                 <Button stretched mode="bezeled" loading={actionLoading} onClick={confirmCancel}>
                   Cancel offer
                 </Button>

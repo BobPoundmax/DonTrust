@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { requiresTonConnect, useHealth } from '../../hooks/useHealth';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
+import { useHideTelegramMainButton } from '../../hooks/useHideTelegramMainButton';
 import { canAccessDeposit } from '../../lib/dealRoutes';
 import {
   TON_ACTION_BUFFER_NANO,
@@ -22,6 +23,7 @@ import {
   nanoToTonString,
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
+import { formatWalletAddressShort, normalizeWalletAddress } from '../../lib/walletAddress';
 import { useResolvedWalletAddress } from '../../hooks/useWalletSessionSync';
 
 const TELEGRAM_POPUP_MESSAGE_MAX = 256;
@@ -107,6 +109,7 @@ export function DealDepositPage() {
   const hubPath = `/deals/${id}`;
 
   useTelegramBackButton(hubPath);
+  useHideTelegramMainButton();
 
   const ensureEscrowReady = useCallback(async (): Promise<DealDto | null> => {
     if (!token || !id || !deal) return null;
@@ -119,6 +122,7 @@ export function DealDepositPage() {
   useEffect(() => {
     if (!token || !id || !deal || !walletConnected || loading) return;
     if (!requiresTonConnect(health) || deal.escrowOnChainReady === true) return;
+    if (deal.status === DealStatus.AWAITING_EXECUTOR_DEPOSIT) return;
 
     let cancelled = false;
     void (async () => {
@@ -139,7 +143,7 @@ export function DealDepositPage() {
     return () => {
       cancelled = true;
     };
-  }, [deal?.escrowOnChainReady, deal?.id, health, id, loading, setDeal, token, walletConnected]);
+  }, [deal?.escrowOnChainReady, deal?.id, deal?.status, health, id, loading, setDeal, token, walletConnected]);
 
   const lockDeposit = useCallback(async () => {
     if (!token || !id || !deal) return;
@@ -332,12 +336,6 @@ export function DealDepositPage() {
     }
   }, [deal?.executorUsername, deal?.status, id, refetch, setDeal, token]);
 
-  useEffect(() => {
-    const mainButton = window.Telegram?.WebApp?.MainButton;
-    mainButton?.hide();
-    return () => mainButton?.hide();
-  }, []);
-
   if (loading) {
     return (
       <div className="app-shell">
@@ -361,9 +359,13 @@ export function DealDepositPage() {
   const isEscrow =
     deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
   const tonConnect = requiresTonConnect(health);
-  const escrowPending =
-    tonConnect && deal.escrowOnChainReady !== true;
+  const escrowPending = tonConnect && isEscrow && deal.escrowOnChainReady !== true;
   const escrowSetupInProgress = escrowPending && actionLoading;
+  const connectedWallet = normalizeWalletAddress(resolvedWalletAddress);
+  const expectedExecutorWallet = normalizeWalletAddress(deal.expectedExecutorWallet ?? null);
+  const walletMismatch =
+    !isEscrow &&
+    Boolean(expectedExecutorWallet && connectedWallet && connectedWallet !== expectedExecutorWallet);
   const depositAmount = isEscrow
     ? `${deal.amount} ${deal.currency}`
     : `${deal.depositPercent}% of ${deal.amount} ${deal.currency}`;
@@ -393,6 +395,12 @@ export function DealDepositPage() {
           <p className="hint-text">Escrow contract: {deal.escrowContractAddress}</p>
         )}
         {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
+        {walletMismatch && expectedExecutorWallet && (
+          <p className="error-text">
+            Connected wallet does not match the escrow contract. Switch to{' '}
+            {formatWalletAddressShort(expectedExecutorWallet)} in your wallet app.
+          </p>
+        )}
         {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
         {escrowSetupInProgress && (
           <p className="hint-text">Setting up escrow contract on chain…</p>
@@ -410,7 +418,7 @@ export function DealDepositPage() {
         )}
         <Button
           stretched
-          disabled={!walletConnected || actionLoading}
+          disabled={!walletConnected || actionLoading || walletMismatch}
           loading={actionLoading}
           onClick={() => void lockDeposit()}
         >

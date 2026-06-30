@@ -49,6 +49,7 @@ export function toDealDto(
     resultUrl: deal.resultUrl,
     createdAt: deal.createdAt.toISOString(),
     updatedAt: deal.updatedAt.toISOString(),
+    depositDeadlineAt: deal.depositDeadlineAt?.toISOString() ?? null,
     customer: deal.customer ? toUserDto(deal.customer) : undefined,
     executor: deal.executor ? toUserDto(deal.executor) : null,
   };

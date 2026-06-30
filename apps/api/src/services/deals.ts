@@ -2,7 +2,9 @@ import {
   DealStatus,
   DisputeStatus,
   Currency,
+  OFFER_DEPOSIT_TIMEOUT_HOURS,
   amountToChainUnits,
+  isChatAvailable,
   type AcceptanceRequest,
   type CreateDealRequest,
   type DepositConfirmRequest,
@@ -29,7 +31,7 @@ import {
   verifyReleaseCompleteOnChain,
   releaseOnChainPartial,
 } from './blockchain/index.js';
-import { fetchDealEscrowState } from './blockchain/contractState.js';
+import { fetchDealEscrowState, fetchDealEscrowExecutorAddress } from './blockchain/contractState.js';
 import {
   depositAmount,
   mockTxHash,
@@ -57,6 +59,7 @@ import {
 import { runMessageModeration } from './moderator.js';
 import { scheduleArbitration } from './ai/arbitration.js';
 import { debugLog, walletHint } from '../lib/debugLog.js';
+import { maskWalletAddress, tonAddressesEqual } from '../lib/walletAddress.js';
 import { downloadTelegramFile, getTelegramFile, sendDocumentToTopic, sendPhotoToTopic } from '../lib/telegramBot.js';
 
 const OPEN_STATUSES: DealStatus[] = [
@@ -71,17 +74,8 @@ const OPEN_STATUSES: DealStatus[] = [
   DealStatus.DISPUTED,
 ];
 
-const CHAT_STATUSES: DealStatus[] = [
-  DealStatus.DRAFT,
-  DealStatus.ACTIVE,
-  DealStatus.AWAITING_ACCEPTANCE,
-  DealStatus.RENEGOTIATION,
-  DealStatus.GRACE_PERIOD,
-  DealStatus.DISPUTED,
-];
-
 function assertChatAvailable(status: string) {
-  if (!CHAT_STATUSES.includes(status as DealStatus)) {
+  if (!isChatAvailable(status)) {
     throw new HTTPException(400, { message: 'Chat is not available for this deal status' });
   }
 }
@@ -340,6 +334,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
 
   const depositPercent = await getPlatformDepositPercent();
   const gracePeriodDays = await getPlatformGracePeriodDays();
+  const depositDeadlineAt = new Date(Date.now() + OFFER_DEPOSIT_TIMEOUT_HOURS * 3_600_000);
 
   const deal = await prisma.deal.create({
     data: {
@@ -351,6 +346,7 @@ export async function createDeal(userId: string, body: CreateDealRequest) {
       deadline,
       depositPercent,
       gracePeriodDays,
+      depositDeadlineAt,
       executorUsername: normalizeUsername(body.executorUsername),
       customerId: userId,
     },
@@ -495,6 +491,17 @@ export async function confirmCustomerDeposit(
     return mockCustomerDeposit(dealId, userId);
   }
 
+  const executorUser = await prisma.user.findFirst({
+    where: {
+      username: { equals: deal.executorUsername, mode: 'insensitive' },
+    },
+  });
+  if (!executorUser?.walletAddress) {
+    throw new HTTPException(400, {
+      message: `Executor @${deal.executorUsername} must open Don Trust and connect a wallet before you lock escrow.`,
+    });
+  }
+
   let escrowDeal = await reloadDealWithParticipants(deal.id);
   if (!escrowDeal.escrowContractAddress) {
     const full = await reloadDealWithParticipants(deal.id);
@@ -564,27 +571,38 @@ export async function confirmExecutorDeposit(
     throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
   }
 
-  const verified = await verifyExecutorDepositOnChain(deal);
-  if (!verified) {
-    throw new HTTPException(408, { message: 'On-chain deposit not confirmed yet' });
-  }
-
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = requireWallet(user);
+  const onChainExecutor = await fetchDealEscrowExecutorAddress(deal.escrowContractAddress);
+  if (onChainExecutor && !tonAddressesEqual(onChainExecutor, wallet)) {
+    throw new HTTPException(400, {
+      message: `Your connected wallet does not match the escrow contract (${maskWalletAddress(onChainExecutor)}). Connect that wallet before paying the deposit.`,
+    });
+  }
+
+  const verified = await verifyExecutorDepositOnChain(deal);
+  if (!verified) {
+    throw new HTTPException(408, {
+      message: onChainExecutor
+        ? `On-chain deposit not confirmed yet. Send from ${maskWalletAddress(onChainExecutor)}.`
+        : 'On-chain deposit not confirmed yet',
+    });
+  }
+
   const deposit = depositAmount(deal.amount, deal.depositPercent);
 
   const updated = await prisma.$transaction(async (tx) => {
     await recordMockTx(deal.id, 'executor_deposit', wallet, deposit);
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.ACTIVE },
+      data: { status: DealStatus.ACTIVE, depositDeadlineAt: null },
       include: { customer: true, executor: true },
     });
   });
 
   void ensureArchiveTopic(updated.id).catch((err) => console.error('[archive]', err));
 
-  return toDealDto(updated);
+  return enrichDealDto(updated);
 }
 
 export async function acceptDeal(dealId: string, userId: string) {
@@ -599,6 +617,16 @@ export async function acceptDeal(dealId: string, userId: string) {
     throw new HTTPException(403, { message: 'Not invited as executor' });
   }
 
+  const wallet = requireWallet(user);
+  if (!config.mockBlockchain && deal.escrowContractAddress) {
+    const onChainExecutor = await fetchDealEscrowExecutorAddress(deal.escrowContractAddress);
+    if (onChainExecutor && !tonAddressesEqual(onChainExecutor, wallet)) {
+      throw new HTTPException(400, {
+        message: `Your connected wallet does not match the escrow contract (${maskWalletAddress(onChainExecutor)}). Connect that wallet or ask the customer to cancel and recreate the offer.`,
+      });
+    }
+  }
+
   const updated = await prisma.deal.update({
     where: { id: deal.id },
     data: {
@@ -611,7 +639,7 @@ export async function acceptDeal(dealId: string, userId: string) {
   await tryDeployDealEscrow(updated);
 
   const fresh = await reloadDealWithParticipants(updated.id);
-  return toDealDto(fresh);
+  return enrichDealDto(fresh);
 }
 
 export async function mockExecutorDeposit(dealId: string, userId: string) {
@@ -637,14 +665,14 @@ export async function mockExecutorDeposit(dealId: string, userId: string) {
     await recordMockTx(deal.id, 'executor_deposit', wallet, deposit);
     return tx.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.ACTIVE },
+      data: { status: DealStatus.ACTIVE, depositDeadlineAt: null },
       include: { customer: true, executor: true },
     });
   });
 
   void ensureArchiveTopic(updated.id).catch((err) => console.error('[archive]', err));
 
-  return toDealDto(updated);
+  return enrichDealDto(updated);
 }
 
 async function customerEscrowLockedOnChain(deal: {
@@ -685,7 +713,10 @@ export async function reconcileDealStatusWithChain(
 
   return prisma.deal.update({
     where: { id: deal.id },
-    data: { status: nextStatus },
+    data: {
+      status: nextStatus,
+      ...(nextStatus === DealStatus.ACTIVE ? { depositDeadlineAt: null } : {}),
+    },
     include: { customer: true, executor: true },
   });
 }
@@ -802,11 +833,6 @@ export async function postMessageWithAttachment(
 ) {
   const deal = await getDealForUser(dealId, userId);
   assertChatAvailable(deal.status);
-  if (deal.status === DealStatus.DRAFT) {
-    throw new HTTPException(400, {
-      message: 'File uploads are available after escrow and executor deposit are locked',
-    });
-  }
 
   if (file.buffer.length > config.maxAttachmentBytes) {
     throw new HTTPException(400, {

@@ -1,6 +1,8 @@
 import { Address, Cell, Slice } from '@ton/core';
+import { config } from '../../config.js';
 import { createTonClient } from './tonWallet.js';
 import { withTonRetry } from './tonRetry.js';
+import { formatOnChainAddress } from './dealEscrowInit.js';
 
 export const STATUS_COMPLETED = 6n;
 
@@ -11,14 +13,16 @@ export interface ParsedDealEscrowState {
   currency: bigint;
   escrowAmount: bigint;
   depositPercent: bigint;
+  customerAddress?: string;
+  executorAddress?: string;
 }
 
 /** Runtime layout from Tact `loadDealEscrow$Data` (after contract state updates). */
 function parseRuntimeStorageLayout(slice: Slice): ParsedDealEscrowState {
   const sc0 = slice;
   sc0.loadUintBig(64);
-  sc0.loadAddress();
-  sc0.loadAddress();
+  const customer = sc0.loadAddress();
+  const executor = sc0.loadAddress();
   sc0.loadAddress();
   const sc1 = sc0.loadRef().beginParse();
   sc1.loadAddress();
@@ -36,6 +40,7 @@ function parseRuntimeStorageLayout(slice: Slice): ParsedDealEscrowState {
   sc1.loadCoins();
   const sc2 = sc1.loadRef().beginParse();
   sc2.loadMaybeAddress();
+  const testnet = config.tonNetwork === 'testnet';
   return {
     customerDeposited,
     executorDeposited,
@@ -43,14 +48,16 @@ function parseRuntimeStorageLayout(slice: Slice): ParsedDealEscrowState {
     currency,
     escrowAmount,
     depositPercent,
+    customerAddress: formatOnChainAddress(customer, testnet),
+    executorAddress: formatOnChainAddress(executor, testnet),
   };
 }
 
 /** Init layout from `initDealEscrow_init_args` (fresh deploy before first state write). */
 function parseInitStorageLayout(slice: Slice): ParsedDealEscrowState {
   slice.loadIntBig(257);
-  slice.loadAddress();
-  slice.loadAddress();
+  const customer = slice.loadAddress();
+  const executor = slice.loadAddress();
   const sc1 = slice.loadRef().beginParse();
   sc1.loadAddress();
   sc1.loadAddress();
@@ -62,6 +69,7 @@ function parseInitStorageLayout(slice: Slice): ParsedDealEscrowState {
   const sc3 = sc2.loadRef().beginParse();
   sc3.loadIntBig(257);
   const currency = sc3.loadIntBig(257);
+  const testnet = config.tonNetwork === 'testnet';
   return {
     customerDeposited: false,
     executorDeposited: false,
@@ -69,6 +77,8 @@ function parseInitStorageLayout(slice: Slice): ParsedDealEscrowState {
     currency,
     escrowAmount,
     depositPercent,
+    customerAddress: formatOnChainAddress(customer, testnet),
+    executorAddress: formatOnChainAddress(executor, testnet),
   };
 }
 
@@ -106,6 +116,13 @@ export async function pollEscrowContractDeployed(
     await new Promise((r) => setTimeout(r, intervalMs));
   }
   return false;
+}
+
+export async function fetchDealEscrowExecutorAddress(
+  escrowContractAddress: string,
+): Promise<string | null> {
+  const state = await fetchDealEscrowState(escrowContractAddress);
+  return state?.executorAddress ?? null;
 }
 
 export async function fetchDealEscrowState(

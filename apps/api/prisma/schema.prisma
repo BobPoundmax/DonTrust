@@ -52,6 +52,7 @@ model Deal {
   deadlineReminderSentAt   DateTime? @map("deadline_reminder_sent_at")
   graceReminder3SentAt     DateTime? @map("grace_reminder_3_sent_at")
   graceReminder1SentAt     DateTime? @map("grace_reminder_1_sent_at")
+  depositDeadlineAt        DateTime? @map("deposit_deadline_at")
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime  @updatedAt @map("updated_at")
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Spinner } from '@telegram-apps/telegram-ui';
-import { DealStatus, type MessageDto } from '@dontrust/shared';
+import { type MessageDto } from '@dontrust/shared';
 import { api } from '../../api/client';
 import { DealIdLine } from '../../components/DealIdLine';
 import { useAuth } from '../../context/AuthContext';
@@ -191,7 +191,8 @@ export function DealChatPage() {
     return <Navigate to={hubPath} replace />;
   }
 
-  const attachmentsEnabled = deal.status !== DealStatus.DRAFT;
+  const depositDeadline = deal.depositDeadlineAt ? new Date(deal.depositDeadlineAt) : null;
+  const depositDeadlinePassed = depositDeadline ? depositDeadline.getTime() <= Date.now() : false;
 
   return (
     <div className="app-shell chat-page">
@@ -259,8 +260,10 @@ export function DealChatPage() {
         })}
       </div>
 
-      {deal.status === DealStatus.DRAFT && (
-        <p className="hint-text">Offer chat is text-only until both deposits are locked.</p>
+      {depositDeadline && !depositDeadlinePassed && (
+        <p className="hint-text">
+          Lock both deposits by {depositDeadline.toLocaleString()} or this chat will be deleted.
+        </p>
       )}
       {error && <p className="error-text">{error}</p>}
 
@@ -292,7 +295,7 @@ export function DealChatPage() {
           type="button"
           className="chat-composer-btn"
           aria-label="Attach file"
-          disabled={actionLoading || !attachmentsEnabled}
+          disabled={actionLoading}
           onClick={() => fileInputRef.current?.click()}
         >
           <AttachIcon />

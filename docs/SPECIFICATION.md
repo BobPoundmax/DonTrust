@@ -327,8 +327,9 @@ flowchart TB
 | Status | Cell / route | Кто |
 |--------|--------------|-----|
 | `draft` | Chat, Deposit, Edit offer, Cancel offer | заказчик / приглашённый исполнитель |
-| `awaiting_customer_deposit` | Deposit | заказчик |
-| `awaiting_executor_deposit` | Deposit | исполнитель |
+| `awaiting_customer_deposit` | Chat, Deposit | заказчик |
+| `awaiting_executor` | Chat | обе |
+| `awaiting_executor_deposit` | Chat, Deposit | исполнитель (+ chat обе) |
 | `active` … `disputed` | Chat | обе |
 | `active`, `grace_period` | Deliver | исполнитель |
 | `awaiting_acceptance`, `renegotiation` | Acceptance | заказчик / исполнитель (при `renegotiation` Chat — отдельная секция на hub) |
@@ -363,11 +364,11 @@ Terminal statuses (`completed`, `cancelled`) — только summary, без ac
 
 ### UX rules
 
-1. **MainButton** — одно главное денежное действие на экран (deposit, deliver, full payment).
+1. **Money CTAs in-app** — deposit, deliver, full payment: primary `<Button>` внутри TMA; **Telegram MainButton скрыт** (не дублировать native bottom chrome).
 2. **BackButton** на sub-routes → deal hub; скрыт на корневых экранах.
 3. **showPopup** — подтверждение cancel, dispute, release.
 4. **WalletBar** обязателен перед lock escrow/deposit.
-5. Не дублировать sticky bottom button, если активен MainButton.
+5. Bot — только «Открыть сделку» / уведомления; **без** дублирующих money-кнопок в DM.
 6. Тема: `--tg-theme-*` + brand accents (см. палитру ниже).
 
 ### Brand palette (resolved)
@@ -398,15 +399,18 @@ Terminal statuses (`completed`, `cancelled`) — только summary, без ac
 
 | Этап | Escrow заказчика | Залог исполнителя | Чат / topic |
 |------|------------------|-------------------|-------------|
-| Создание offer | — | — | ✅ TMA-only, без topic |
-| Переговоры / приглашение | — | — | ✅ TMA-only, без topic |
-| Escrow заказчика заблокирован | ✅ locked | — | ✅ TMA-only, без topic |
-| Исполнитель принял, залог pending | ✅ | pending | ❌ |
-| **Оба залога on-chain** | ✅ | ✅ | ✅ **TMA chat + archive topic** |
+| Создание offer | — | — | ✅ TMA + файлы; topic при первом файле |
+| Переговоры / приглашение | — | — | ✅ TMA + файлы |
+| Escrow заказчика заблокирован | ✅ locked | — | ✅ TMA + файлы |
+| Исполнитель принял, залог pending | ✅ | pending | ✅ TMA + файлы |
+| **Оба залога on-chain** | ✅ | ✅ | ✅ TMA + archive mirror |
+| **24h без обоих депозитов** | — | — | ❌ cancel + purge chat/files/topic |
+
+**Offer deposit window:** `depositDeadlineAt = createdAt + 24h`. Если статус не `active` к дедлайну — cancel, hard-delete messages, delete archive topic, refund customer escrow if locked.
 
 ### TMA chat (живой чат)
 
-- UI чата внутри экрана **Активная сделка**
+- UI чата доступен на **всех не-terminal** статусах до и после `active`
 - **Dashboard** показывает **список открытых сделок** пользователя
 - Сообщения: текст, ссылки, фото, документы (PDF, ZIP…), Figma как **ссылка** + опционально экспорт PDF/PNG
 - **Real-time:** WebSocket или polling
@@ -426,7 +430,7 @@ ARCHIVE_FORUM_LIST_IDS=-100111,-100222,-100333
 | Аспект | Решение |
 |--------|---------|
 | Список forum | `ARCHIVE_FORUM_LIST_IDS` — comma-separated `chat_id`, порядок = приоритет |
-| Topic на сdeal | `createForumTopic` после **обоих залогов** |
+| Topic на сdeal | `createForumTopic` при **первом файле** или после обоих депозитов; purge при 24h timeout |
 | Mirror | Каждое сообщение TMA → `sendMessage` в topic (`message_thread_id`) |
 | AI-суммаризация | **Lazy AI:** раз в час ИЛИ каждые 50 сообщений |
 | Спор | Export topic + DB → Gastón / Germán / Clemón |
@@ -804,6 +808,19 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - Archive topic создаётся только после обоих депозитов; отменённые offer не занимают Telegram topics
 - **Alternatives considered:** Блокировать escrow до переговоров; создавать archive topic сразу на offer и удалять при cancel; отдельная сущность Offer вместо `draft`
 
+### ADR-0017 — Chat throughout deal + offer deposit window
+
+- **Date:** 2026-06-30
+- **Context:** Чат закрывался между escrow заказчика и залогом исполнителя; исполнитель не мог оплатить 1% при mismatch кошелька в контракте; дублирование native MainButton.
+- **Decision:**
+  - **Chat + files** доступны с `draft` через все pre-active и post-active статусы (`CHAT_STATUSES` в `packages/shared`)
+  - **Archive topic** создаётся при первом file upload (`ensureArchiveTopic`); удаляется при 24h offer timeout
+  - **`depositDeadlineAt`** = `createdAt + 24h`; cron отменяет offer без `active`, purge messages, delete topic, refund escrow
+  - **Executor wallet:** customer escrow только если executor имеет wallet в DB; `acceptDeal` и executor deposit проверяют совпадение с on-chain executor
+  - **UX:** money CTAs in-app only; `useHideTelegramMainButton` глобально; bot без deposit-кнопок
+- **On-chain vs off-chain:** deadline/grace/amounts/addresses — on-chain (ADR-0015); offer 24h window и chat — off-chain
+- **Alternatives considered:** MainButton для deposit; chat only after both deposits (ADR-0008)
+
 ---
 
 ## Open questions
@@ -852,3 +869,4 @@ _Unresolved items for future sessions._
 | 2026-06-27 | TMA UI: убраны mock-кнопки и лейблы; единые CTA (Create deal, Lock escrow, Full payment); депозиты через confirm endpoint; escrow retry + wallet-connect redeploy; silent mock fallback удалён |
 | 2026-06-27 | Fix per-deal escrow deploy on Render: contracts:build in API CI, copy EscrowFactory.compiled.json to dist/assets; explicit deploy errors; W5-derived oracle/treasury for address compute |
 | 2026-06-28 | Pre-deposit offer negotiation: early TMA-only chat, editable offer terms, customer cancel/refund before active (ADR-0016) |
+| 2026-06-30 | Chat throughout deal + files from offer, 24h deposit window with purge, executor wallet validation, in-app-only deposit CTAs (ADR-0017) |

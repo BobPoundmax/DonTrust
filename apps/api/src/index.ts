@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { config } from './config.js';
 import { startArchiveRetentionCron } from './cron/archiveRetention.js';
 import { startGraceCron } from './cron/grace.js';
+import { startOfferDepositTimeoutCron } from './cron/offerDepositTimeout.js';
 import { startLazySummaryCron, startNotificationCron, startAiRetryCron } from './cron/notifications.js';
 import { ensureAiPlatformConfig } from './services/ai/config.js';
 import { setupTelegramBot } from './lib/botStartup.js';
@@ -54,6 +55,7 @@ startNotificationCron();
 startLazySummaryCron();
 startAiRetryCron();
 startArchiveRetentionCron();
+startOfferDepositTimeoutCron();
 
 void (async () => {
   await setupTelegramBot();

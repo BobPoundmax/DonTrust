@@ -7,6 +7,7 @@ import {
 import type { Deal, User } from '@prisma/client';
 import { areInviteLinksEnabled, config } from '../config.js';
 import { isEscrowOnChainReady } from '../services/blockchain/index.js';
+import { fetchDealEscrowExecutorAddress } from '../services/blockchain/contractState.js';
 import { normalizeUsername, toDealDto } from './mappers.js';
 import { prisma } from '../db.js';
 
@@ -64,6 +65,10 @@ export async function enrichDealDto(
   const dto = toDealDto(deal);
   if (!config.mockBlockchain && dto.escrowContractAddress) {
     dto.escrowOnChainReady = await isEscrowOnChainReady(dto.escrowContractAddress);
+    if (dto.escrowOnChainReady) {
+      dto.expectedExecutorWallet =
+        (await fetchDealEscrowExecutorAddress(dto.escrowContractAddress)) ?? null;
+    }
   }
 
   if (deal.status !== DealStatus.AWAITING_EXECUTOR) {

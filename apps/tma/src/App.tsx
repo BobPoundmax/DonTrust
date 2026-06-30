@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppRoot } from '@telegram-apps/telegram-ui';
 import '@telegram-apps/telegram-ui/dist/styles.css';
 import { TonConnectUIProvider } from '@tonconnect/ui-react';
 import { THEME } from '@tonconnect/ui';
-import { useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { useHideTelegramMainButton } from './hooks/useHideTelegramMainButton';
 import { CreateDealPage } from './pages/CreateDealPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DealAcceptancePage } from './pages/deal/DealAcceptancePage';
@@ -73,6 +74,7 @@ function DeeplinkHandler() {
 
 function AppRoutes() {
   const { loading, error } = useAuth();
+  useHideTelegramMainButton();
 
   if (loading) {
     return (

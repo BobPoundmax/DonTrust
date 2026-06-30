@@ -74,6 +74,10 @@ export interface DealDto {
   resultUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Pre-active: both deposits must be locked by this time or offer is cancelled. */
+  depositDeadlineAt?: string | null;
+  /** On-chain executor wallet (for deposit validation UI). */
+  expectedExecutorWallet?: string | null;
   customer?: UserDto;
   executor?: UserDto | null;
   /** Set when status is awaiting_executor */

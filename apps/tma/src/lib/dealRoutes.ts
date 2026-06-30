@@ -1,13 +1,6 @@
-import { DealStatus, type DealDto } from '@dontrust/shared';
+import { DealStatus, isChatAvailable, type DealDto } from '@dontrust/shared';
 
-export const CHAT_STATUSES: DealStatus[] = [
-  DealStatus.DRAFT,
-  DealStatus.ACTIVE,
-  DealStatus.AWAITING_ACCEPTANCE,
-  DealStatus.RENEGOTIATION,
-  DealStatus.GRACE_PERIOD,
-  DealStatus.DISPUTED,
-];
+export { CHAT_STATUSES } from '@dontrust/shared';
 
 export function isCustomer(deal: DealDto, userId: string | undefined): boolean {
   return Boolean(userId && deal.customerId === userId);
@@ -29,7 +22,7 @@ export function isInvitee(
 }
 
 export function canAccessChat(deal: DealDto): boolean {
-  return CHAT_STATUSES.includes(deal.status as DealStatus);
+  return isChatAvailable(deal.status);
 }
 
 export function canAccessDeposit(deal: DealDto, userId: string | undefined): boolean {

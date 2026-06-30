@@ -144,3 +144,9 @@ export async function notifyAdminResolved(deal: DealWithParties, refundPercent: 
     `✅ Админ принял финальное решение по «${deal.title}»: ${refundPercent}% возврат заказчику. Сделка закрыта.`;
   await notifyBothParties(deal, text);
 }
+
+export async function notifyOfferDepositExpired(deal: DealWithParties): Promise<void> {
+  const text =
+    `⏱ Offer «${deal.title}» expired: both deposits were not locked within 24 hours. Chat and files were deleted.`;
+  await notifyBothParties(deal, text);
+}
