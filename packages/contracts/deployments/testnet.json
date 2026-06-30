@@ -1,9 +1,9 @@
 {
-  "escrowFactoryAddress": "kQAUEFuvyp3uizEpQhNsM2RZLFFug5FzCDHd9w3aNP8nr16R",
+  "escrowFactoryAddress": "kQBWOqWQjDLasA0Z8efwOzHx61KJctgfqAiuZSdsxMRuXccr",
   "treasuryAddress": "kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex",
   "oracleAddress": "kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex",
   "deployerAddress": "kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex",
   "jettonMaster": "kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy",
   "network": "testnet",
-  "deployedAt": "2026-06-27T03:16:33.973Z"
+  "deployedAt": "2026-06-30T02:57:14.534Z"
 }

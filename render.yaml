@@ -56,7 +56,7 @@ services:
       - key: PLATFORM_ORACLE_ADDRESS
         value: kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex
       - key: ESCROW_FACTORY_ADDRESS
-        value: kQAUEFuvyp3uizEpQhNsM2RZLFFug5FzCDHd9w3aNP8nr16R
+        value: kQBWOqWQjDLasA0Z8efwOzHx61KJctgfqAiuZSdsxMRuXccr
       - key: USDT_JETTON_MASTER
         value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
       - key: TONCENTER_API_KEY
