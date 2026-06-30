@@ -640,7 +640,7 @@ body {
 
 .chat-composer {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   margin-top: auto;
   padding-top: 8px;

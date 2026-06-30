@@ -276,15 +276,6 @@ export function DealChatPage() {
             e.target.value = '';
           }}
         />
-        <button
-          type="button"
-          className="chat-composer-btn"
-          aria-label="Attach file"
-          disabled={actionLoading || !attachmentsEnabled}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <AttachIcon />
-        </button>
         <Input
           className="chat-composer-input"
           placeholder="Message..."
@@ -297,6 +288,15 @@ export function DealChatPage() {
             }
           }}
         />
+        <button
+          type="button"
+          className="chat-composer-btn"
+          aria-label="Attach file"
+          disabled={actionLoading || !attachmentsEnabled}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <AttachIcon />
+        </button>
         <button
           type="button"
           className="chat-composer-btn chat-composer-btn--send"
