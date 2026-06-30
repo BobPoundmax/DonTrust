@@ -1,4 +1,4 @@
-import { Currency, DealStatus } from '@dontrust/shared';
+import { Currency, DealStatus, type DealDto } from '@dontrust/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
@@ -73,16 +73,51 @@ export function DealDepositPage() {
 
   useTelegramBackButton(hubPath);
 
+  const ensureEscrowAddress = useCallback(async (): Promise<DealDto | null> => {
+    if (!token || !id || !deal) return null;
+    if (!requiresTonConnect(health) || deal.escrowContractAddress) return deal;
+    const d = await api.retryEscrowDeploy(token, id);
+    setDeal(d);
+    return d;
+  }, [deal, health, id, setDeal, token]);
+
+  useEffect(() => {
+    if (!token || !id || !deal || !walletConnected || loading) return;
+    if (!requiresTonConnect(health) || deal.escrowContractAddress) return;
+
+    let cancelled = false;
+    void (async () => {
+      setActionLoading(true);
+      setActionError(null);
+      try {
+        const d = await api.retryEscrowDeploy(token, id);
+        if (!cancelled) setDeal(d);
+      } catch (e) {
+        if (!cancelled) {
+          setActionError(e instanceof Error ? e.message : 'Escrow setup failed');
+        }
+      } finally {
+        if (!cancelled) setActionLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [deal?.escrowContractAddress, deal?.id, health, id, loading, setDeal, token, walletConnected]);
+
   const lockDeposit = useCallback(async () => {
     if (!token || !id || !deal) return;
     setActionLoading(true);
     setActionError(null);
     try {
       const tonConnect = requiresTonConnect(health);
+      let activeDeal = deal;
       const isEscrow =
-        deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
+        activeDeal.status === DealStatus.DRAFT ||
+        activeDeal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
 
-      if (tonConnect && !deal.escrowContractAddress) {
+      if (tonConnect && !activeDeal.escrowContractAddress) {
         // #region agent log
         fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
           method: 'POST',
@@ -90,22 +125,26 @@ export function DealDepositPage() {
           body: JSON.stringify({
             sessionId: '40b043',
             location: 'DealDepositPage.tsx:lockDeposit',
-            message: 'lock blocked: no escrow address (generic message shown)',
-            data: {
-              dealId: id,
-              status: deal.status,
-              executorUsername: deal.executorUsername,
-              escrowContractAddress: deal.escrowContractAddress,
-            },
+            message: 'lock: auto retry escrow before deposit',
+            data: { dealId: id, status: activeDeal.status, executorUsername: activeDeal.executorUsername },
             hypothesisId: 'E',
             timestamp: Date.now(),
           }),
         }).catch(() => {});
         // #endregion
-        setActionError(
-          'Escrow contract is not ready. Ask the executor to open Don Trust and connect a wallet, then tap Retry.',
-        );
-        return;
+        try {
+          const ready = await ensureEscrowAddress();
+          if (!ready?.escrowContractAddress) {
+            setActionError(
+              'Escrow contract is not ready yet. Wait a moment and try again, or ask the executor to reconnect their wallet.',
+            );
+            return;
+          }
+          activeDeal = ready;
+        } catch (e) {
+          setActionError(e instanceof Error ? e.message : 'Escrow setup failed');
+          return;
+        }
       }
 
       if (tonConnect && wallet?.account.chain && !isWalletOnExpectedNetwork(wallet.account.chain)) {
@@ -122,23 +161,23 @@ export function DealDepositPage() {
         return;
       }
 
-      if (deal.currency === Currency.TON && deal.escrowContractAddress) {
+      if (activeDeal.currency === Currency.TON && activeDeal.escrowContractAddress) {
         if (isEscrow) {
-          const escrowNano = amountToNano(deal.amount, Currency.TON);
+          const escrowNano = amountToNano(activeDeal.amount, Currency.TON);
           const totalNano = escrowNano + TON_ACTION_BUFFER_NANO;
           const confirmed = await confirmTonLock({
             title: 'Lock escrow?',
             lockedAmount: formatChainAmount(escrowNano, Currency.TON),
             totalAmount: formatChainAmount(totalNano, Currency.TON),
             bufferAmount: formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON),
-            escrowAddress: deal.escrowContractAddress,
+            escrowAddress: activeDeal.escrowContractAddress,
           });
           if (!confirmed) return;
 
           const result = await tonConnectUI.sendTransaction(
             buildSendTransactionRequest([
               {
-                address: deal.escrowContractAddress,
+                address: activeDeal.escrowContractAddress,
                 amount: nanoToTonString(totalNano, Currency.TON),
                 payload: customerDepositPayloadBase64(),
               },
@@ -147,21 +186,21 @@ export function DealDepositPage() {
           const d = await api.confirmCustomerDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         } else {
-          const depositNano = depositPercentAmount(deal.amount, deal.depositPercent, Currency.TON);
+          const depositNano = depositPercentAmount(activeDeal.amount, activeDeal.depositPercent, Currency.TON);
           const totalNano = depositNano + TON_ACTION_BUFFER_NANO;
           const confirmed = await confirmTonLock({
             title: 'Lock deposit?',
             lockedAmount: formatChainAmount(depositNano, Currency.TON),
             totalAmount: formatChainAmount(totalNano, Currency.TON),
             bufferAmount: formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON),
-            escrowAddress: deal.escrowContractAddress,
+            escrowAddress: activeDeal.escrowContractAddress,
           });
           if (!confirmed) return;
 
           const result = await tonConnectUI.sendTransaction(
             buildSendTransactionRequest([
               {
-                address: deal.escrowContractAddress,
+                address: activeDeal.escrowContractAddress,
                 amount: nanoToTonString(totalNano, Currency.TON),
                 payload: executorDepositPayloadBase64(),
               },
@@ -170,17 +209,17 @@ export function DealDepositPage() {
           const d = await api.confirmExecutorDeposit(token, id, { txHash: result.boc });
           setDeal(d);
         }
-      } else if (deal.currency === Currency.USDT && deal.escrowContractAddress) {
+      } else if (activeDeal.currency === Currency.USDT && activeDeal.escrowContractAddress) {
         const ownerAddress = resolvedWalletAddress;
         if (!ownerAddress) {
           throw new Error('Wallet address is required for USDT deposit');
         }
         const amount = isEscrow
-          ? amountToNano(deal.amount, Currency.USDT)
-          : depositPercentAmount(deal.amount, deal.depositPercent, Currency.USDT);
+          ? amountToNano(activeDeal.amount, Currency.USDT)
+          : depositPercentAmount(activeDeal.amount, activeDeal.depositPercent, Currency.USDT);
         const tx = await buildUsdtDepositTransaction({
           ownerAddress,
-          escrowContractAddress: deal.escrowContractAddress,
+          escrowContractAddress: activeDeal.escrowContractAddress,
           amount,
         });
         const result = await tonConnectUI.sendTransaction(
@@ -208,7 +247,7 @@ export function DealDepositPage() {
     } finally {
       setActionLoading(false);
     }
-  }, [deal, health, id, refetch, resolvedWalletAddress, setDeal, token, tonConnectUI, wallet?.account.chain]);
+  }, [deal, ensureEscrowAddress, health, id, refetch, resolvedWalletAddress, setDeal, token, tonConnectUI, wallet?.account.chain]);
 
   const retryEscrow = useCallback(async () => {
     if (!token || !id) return;
@@ -351,7 +390,7 @@ export function DealDepositPage() {
         )}
         <Button
           stretched
-          disabled={!walletConnected || escrowPending}
+          disabled={!walletConnected || (escrowPending && actionLoading)}
           loading={actionLoading}
           onClick={() => void lockDeposit()}
         >

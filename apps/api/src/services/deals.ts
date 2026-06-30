@@ -190,6 +190,36 @@ async function reloadDealWithParticipants(dealId: string) {
   });
 }
 
+const ESCROW_DEPLOY_STATUSES: DealStatus[] = [
+  DealStatus.DRAFT,
+  DealStatus.AWAITING_CUSTOMER_DEPOSIT,
+  DealStatus.AWAITING_EXECUTOR,
+  DealStatus.AWAITING_EXECUTOR_DEPOSIT,
+];
+
+/** Best-effort deploy when both wallets are known; never throws. */
+export async function ensureDealEscrowDeployed(
+  deal: Prisma.DealGetPayload<{ include: { customer: true; executor: true } }>,
+) {
+  if (config.mockBlockchain || deal.escrowContractAddress) return deal;
+  if (!ESCROW_DEPLOY_STATUSES.includes(deal.status as DealStatus)) return deal;
+
+  const result = await tryDeployDealEscrow(deal);
+  debugLog(
+    'deals.ts:ensureDealEscrowDeployed',
+    result.ok ? 'auto deploy succeeded' : 'auto deploy failed',
+    {
+      dealId: deal.id,
+      ok: result.ok,
+      error: result.ok ? null : result.error,
+      detail: result.ok ? null : ('detail' in result ? result.detail : null),
+    },
+    'G',
+  );
+  if (!result.ok) return deal;
+  return reloadDealWithParticipants(deal.id);
+}
+
 export async function retryDealEscrowDeploy(dealId: string, userId: string) {
   await getDealForUser(dealId, userId);
 
