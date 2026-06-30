@@ -8,6 +8,7 @@ import { MockEscrowBackend } from './mock.js';
 import { TonEscrowBackend } from './ton.js';
 import type { DeployEscrowParams, EscrowBackend } from './types.js';
 import { isOnChainEscrowAddress } from './types.js';
+import { debugLog, walletHint } from '../../lib/debugLog.js';
 import { isTonRateLimitError } from './tonRetry.js';
 
 let backend: EscrowBackend | null = null;
@@ -82,16 +83,60 @@ function buildDeployParams(
 async function resolveExecutorWallet(
   deal: Deal & { executor: User | null },
 ): Promise<string | null> {
-  if (deal.executor?.walletAddress) return deal.executor.walletAddress;
+  if (deal.executor?.walletAddress) {
+    debugLog(
+      'blockchain/index.ts:resolveExecutorWallet',
+      'executor wallet from deal.executor relation',
+      {
+        dealId: deal.id,
+        executorId: deal.executorId,
+        executorUsername: deal.executorUsername,
+        source: 'executor_relation',
+        wallet: walletHint(deal.executor.walletAddress),
+      },
+      'B',
+    );
+    return deal.executor.walletAddress;
+  }
   const user = await prisma.user.findFirst({
     where: { username: { equals: deal.executorUsername, mode: 'insensitive' } },
   });
+  debugLog(
+    'blockchain/index.ts:resolveExecutorWallet',
+    'executor wallet username lookup',
+    {
+      dealId: deal.id,
+      executorId: deal.executorId,
+      executorUsername: deal.executorUsername,
+      source: 'username_lookup',
+      userFound: Boolean(user),
+      userId: user?.id ?? null,
+      dbUsername: user?.username ?? null,
+      wallet: walletHint(user?.walletAddress),
+    },
+    'B',
+  );
   return user?.walletAddress ?? null;
 }
 
 export async function tryDeployDealEscrow(
   deal: Deal & { customer: User; executor: User | null },
 ): Promise<DeployEscrowResult> {
+  debugLog(
+    'blockchain/index.ts:tryDeployDealEscrow',
+    'deploy attempt start',
+    {
+      dealId: deal.id,
+      status: deal.status,
+      executorUsername: deal.executorUsername,
+      hasEscrowAddress: Boolean(deal.escrowContractAddress),
+      customerWallet: walletHint(deal.customer.walletAddress),
+      mockBlockchain: config.mockBlockchain,
+      signingConfigured: isBlockchainSigningConfigured(),
+    },
+    'C',
+  );
+
   if (config.mockBlockchain) {
     return { ok: false, error: 'mock_mode' };
   }
@@ -101,15 +146,37 @@ export async function tryDeployDealEscrow(
   }
 
   if (!isBlockchainSigningConfigured()) {
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'deploy blocked: signing not configured',
+      { dealId: deal.id },
+      'D',
+    );
     return { ok: false, error: 'signing_not_configured' };
   }
 
   if (!deal.customer.walletAddress) {
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'deploy blocked: missing customer wallet',
+      { dealId: deal.id, customerId: deal.customerId },
+      'C',
+    );
     return { ok: false, error: 'missing_customer_wallet' };
   }
 
   const executorAddress = await resolveExecutorWallet(deal);
   if (!executorAddress) {
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'deploy blocked: missing executor wallet',
+      {
+        dealId: deal.id,
+        executorUsername: deal.executorUsername,
+        executorId: deal.executorId,
+      },
+      'B',
+    );
     return { ok: false, error: 'missing_executor_wallet' };
   }
 
@@ -124,10 +191,22 @@ export async function tryDeployDealEscrow(
       },
     });
     console.info('[blockchain] deployed escrow', deal.id, address, txRef.txHash);
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'deploy succeeded',
+      { dealId: deal.id, escrowAddress: walletHint(address), txHash: txRef.txHash },
+      'D',
+    );
     return { ok: true, address };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     console.error('[blockchain] deploy failed', deal.id, err);
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'deploy failed',
+      { dealId: deal.id, detail, rateLimited: isTonRateLimitError(err instanceof Error ? err : new Error(detail)) },
+      'D',
+    );
     return { ok: false, error: 'deploy_failed', detail };
   }
 }

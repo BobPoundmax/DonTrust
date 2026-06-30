@@ -55,6 +55,7 @@ import {
 } from './notifications.js';
 import { runMessageModeration } from './moderator.js';
 import { scheduleArbitration } from './ai/arbitration.js';
+import { debugLog, walletHint } from '../lib/debugLog.js';
 import { downloadTelegramFile, getTelegramFile, sendDocumentToTopic, sendPhotoToTopic } from '../lib/telegramBot.js';
 
 const OPEN_STATUSES: DealStatus[] = [
@@ -121,6 +122,18 @@ export async function updateWallet(userId: string, walletAddress: string | null)
     data: { walletAddress },
   });
 
+  debugLog(
+    'deals.ts:updateWallet',
+    'wallet synced to API',
+    {
+      userId,
+      username: user.username,
+      wallet: walletHint(walletAddress),
+      cleared: walletAddress === null,
+    },
+    'A',
+  );
+
   if (walletAddress) {
     void retryEscrowDeployForUser(userId).catch((err) =>
       console.error('[blockchain] retry escrow after wallet connect', err),
@@ -186,11 +199,30 @@ export async function retryDealEscrowDeploy(dealId: string, userId: string) {
   }
 
   const full = await reloadDealWithParticipants(dealId);
+  debugLog(
+    'deals.ts:retryDealEscrowDeploy',
+    'retry escrow requested',
+    {
+      dealId,
+      userId,
+      status: full.status,
+      executorUsername: full.executorUsername,
+      hasEscrowAddress: Boolean(full.escrowContractAddress),
+    },
+    'E',
+  );
   const result = await tryDeployDealEscrow(full);
 
   if (!result.ok) {
+    const message = deployEscrowFailureMessage(result, full.executorUsername);
+    debugLog(
+      'deals.ts:retryDealEscrowDeploy',
+      'retry escrow failed',
+      { dealId, error: result.error, detail: 'detail' in result ? result.detail : null, message },
+      'D',
+    );
     throw new HTTPException(400, {
-      message: deployEscrowFailureMessage(result, full.executorUsername),
+      message,
     });
   }
 

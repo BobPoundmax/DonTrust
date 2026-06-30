@@ -83,6 +83,25 @@ export function DealDepositPage() {
         deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
 
       if (tonConnect && !deal.escrowContractAddress) {
+        // #region agent log
+        fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '40b043' },
+          body: JSON.stringify({
+            sessionId: '40b043',
+            location: 'DealDepositPage.tsx:lockDeposit',
+            message: 'lock blocked: no escrow address (generic message shown)',
+            data: {
+              dealId: id,
+              status: deal.status,
+              executorUsername: deal.executorUsername,
+              escrowContractAddress: deal.escrowContractAddress,
+            },
+            hypothesisId: 'E',
+            timestamp: Date.now(),
+          }),
+        }).catch(() => {});
+        // #endregion
         setActionError(
           'Escrow contract is not ready. Ask the executor to open Don Trust and connect a wallet, then tap Retry.',
         );
@@ -196,15 +215,62 @@ export function DealDepositPage() {
     setActionLoading(true);
     setActionError(null);
     try {
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '40b043' },
+        body: JSON.stringify({
+          sessionId: '40b043',
+          location: 'DealDepositPage.tsx:retryEscrow',
+          message: 'retry escrow tapped',
+          data: { dealId: id, status: deal?.status, executorUsername: deal?.executorUsername },
+          hypothesisId: 'E',
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       const d = await api.retryEscrowDeploy(token, id);
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '40b043' },
+        body: JSON.stringify({
+          sessionId: '40b043',
+          location: 'DealDepositPage.tsx:retryEscrow',
+          message: 'retry escrow succeeded',
+          data: {
+            dealId: id,
+            escrowContractAddress: d.escrowContractAddress,
+            status: d.status,
+          },
+          hypothesisId: 'D',
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       setDeal(d);
       await refetch();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Retry failed');
+      const errMsg = e instanceof Error ? e.message : 'Retry failed';
+      // #region agent log
+      fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '40b043' },
+        body: JSON.stringify({
+          sessionId: '40b043',
+          location: 'DealDepositPage.tsx:retryEscrow',
+          message: 'retry escrow API error',
+          data: { dealId: id, error: errMsg },
+          hypothesisId: 'D',
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
+      setActionError(errMsg);
     } finally {
       setActionLoading(false);
     }
-  }, [id, refetch, setDeal, token]);
+  }, [deal?.executorUsername, deal?.status, id, refetch, setDeal, token]);
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
