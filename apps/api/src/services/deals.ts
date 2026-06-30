@@ -21,6 +21,7 @@ import {
   deployEscrowFailureMessage,
   cancelOnChainDeal,
   tryDeployDealEscrow,
+  isEscrowOnChainReady,
   triggerOnChainAutoRelease,
   usesOnChainEscrow,
   verifyCustomerDepositOnChain,
@@ -508,6 +509,14 @@ export async function confirmCustomerDeposit(
 
   if (!escrowDeal.escrowContractAddress) {
     throw new HTTPException(400, { message: 'Escrow contract is not deployed yet' });
+  }
+
+  const escrowLive = await isEscrowOnChainReady(escrowDeal.escrowContractAddress);
+  if (!escrowLive) {
+    throw new HTTPException(400, {
+      message:
+        'Escrow contract is not active on chain. Funds were not locked — tap Retry escrow setup, then try again.',
+    });
   }
 
   const verified = await verifyCustomerDepositOnChain(escrowDeal);

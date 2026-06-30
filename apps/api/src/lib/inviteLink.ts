@@ -6,6 +6,7 @@ import {
 } from '@dontrust/shared';
 import type { Deal, User } from '@prisma/client';
 import { areInviteLinksEnabled, config } from '../config.js';
+import { isEscrowOnChainReady } from '../services/blockchain/index.js';
 import { normalizeUsername, toDealDto } from './mappers.js';
 import { prisma } from '../db.js';
 
@@ -61,6 +62,10 @@ export async function enrichDealDto(
   deal: Deal & { customer?: User; executor?: User | null },
 ): Promise<DealDto> {
   const dto = toDealDto(deal);
+  if (!config.mockBlockchain && dto.escrowContractAddress) {
+    dto.escrowOnChainReady = await isEscrowOnChainReady(dto.escrowContractAddress);
+  }
+
   if (deal.status !== DealStatus.AWAITING_EXECUTOR) {
     return dto;
   }

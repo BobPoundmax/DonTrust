@@ -197,6 +197,12 @@ export function DealDepositPage() {
       }
 
       if (activeDeal.currency === Currency.TON && activeDeal.escrowContractAddress) {
+        if (tonConnect && activeDeal.escrowOnChainReady === false) {
+          setActionError(
+            'Escrow contract is not active on chain yet. Tap Retry escrow setup and wait until it succeeds before locking.',
+          );
+          return;
+        }
         if (isEscrow) {
           const escrowNano = amountToNano(activeDeal.amount, Currency.TON);
           const totalNano = escrowNano + TON_ACTION_BUFFER_NANO;
@@ -396,13 +402,20 @@ export function DealDepositPage() {
   const isEscrow =
     deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
   const tonConnect = requiresTonConnect(health);
-  const escrowPending = tonConnect && !deal.escrowContractAddress;
+  const escrowPending =
+    tonConnect && (!deal.escrowContractAddress || deal.escrowOnChainReady === false);
   const depositAmount = isEscrow
     ? `${deal.amount} ${deal.currency}`
     : `${deal.depositPercent}% of ${deal.amount} ${deal.currency}`;
   const tonBufferHint =
     tonConnect && deal.currency === Currency.TON
-      ? `Wallet may show ${formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON)} TON more for network/storage execution.`
+      ? (() => {
+          const lockedNano = isEscrow
+            ? amountToNano(deal.amount, Currency.TON)
+            : depositPercentAmount(deal.amount, deal.depositPercent, Currency.TON);
+          const totalNano = lockedNano + TON_ACTION_BUFFER_NANO;
+          return `Wallet will show ${formatChainAmount(totalNano, Currency.TON)} TON total (${formatChainAmount(lockedNano, Currency.TON)} locked + ${formatChainAmount(TON_ACTION_BUFFER_NANO, Currency.TON)} contract buffer for gas/storage).`;
+        })()
       : null;
 
   return (
@@ -422,13 +435,19 @@ export function DealDepositPage() {
         {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
         {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
         {escrowPending && (
+          <p className="hint-text">
+            Escrow contract must be active on chain before you can lock funds. Use Retry escrow setup
+            if it stays pending.
+          </p>
+        )}
+        {escrowPending && (
           <Button stretched mode="bezeled" loading={actionLoading} onClick={() => void retryEscrow()}>
             Retry escrow setup
           </Button>
         )}
         <Button
           stretched
-          disabled={!walletConnected || (escrowPending && actionLoading)}
+          disabled={!walletConnected || escrowPending || actionLoading}
           loading={actionLoading}
           onClick={() => void lockDeposit()}
         >

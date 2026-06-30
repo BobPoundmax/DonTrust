@@ -65,6 +65,8 @@ export interface DealDto {
   gracePeriodDays: number;
   graceStartedAt: string | null;
   escrowContractAddress: string | null;
+  /** True when escrow contract is active on chain (on-chain mode only). */
+  escrowOnChainReady?: boolean;
   executorUsername: string;
   customerId: string;
   executorId: string | null;

@@ -55,6 +55,26 @@ export function parseDealEscrowData(data: Cell): ParsedDealEscrowState | null {
   }
 }
 
+export async function isEscrowContractDeployed(escrowContractAddress: string): Promise<boolean> {
+  const client = createTonClient();
+  const address = Address.parse(escrowContractAddress);
+  const state = await withTonRetry('getContractState', () => client.getContractState(address));
+  return state.state === 'active' && Boolean(state.data);
+}
+
+export async function pollEscrowContractDeployed(
+  escrowContractAddress: string,
+  timeoutMs = 90_000,
+  intervalMs = 3_000,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await isEscrowContractDeployed(escrowContractAddress)) return true;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return false;
+}
+
 export async function fetchDealEscrowState(
   escrowContractAddress: string,
 ): Promise<ParsedDealEscrowState | null> {

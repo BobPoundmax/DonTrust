@@ -3,6 +3,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { Currency, amountToChainUnits } from '@dontrust/shared';
 import { config, isBlockchainSigningConfigured } from '../../config.js';
 import { prisma } from '../../db.js';
+import { isEscrowContractDeployed, pollEscrowContractDeployed } from './contractState.js';
 import { dealIdToOnChain } from './dealEscrowInit.js';
 import { MockEscrowBackend } from './mock.js';
 import { TonEscrowBackend } from './ton.js';
@@ -142,7 +143,15 @@ export async function tryDeployDealEscrow(
   }
 
   if (deal.escrowContractAddress) {
-    return { ok: true, address: deal.escrowContractAddress };
+    if (await isEscrowContractDeployed(deal.escrowContractAddress)) {
+      return { ok: true, address: deal.escrowContractAddress };
+    }
+    debugLog(
+      'blockchain/index.ts:tryDeployDealEscrow',
+      'escrow address in DB but contract not active on chain, redeploying',
+      { dealId: deal.id, escrowAddress: walletHint(deal.escrowContractAddress) },
+      'D',
+    );
   }
 
   if (!isBlockchainSigningConfigured()) {
@@ -191,6 +200,20 @@ export async function tryDeployDealEscrow(
       },
     });
     console.info('[blockchain] deployed escrow', deal.id, address, txRef.txHash);
+    const active = await pollEscrowContractDeployed(address);
+    if (!active) {
+      debugLog(
+        'blockchain/index.ts:tryDeployDealEscrow',
+        'factory tx sent but escrow contract still not active',
+        { dealId: deal.id, escrowAddress: walletHint(address), txHash: txRef.txHash },
+        'D',
+      );
+      return {
+        ok: false,
+        error: 'deploy_failed',
+        detail: 'Escrow contract is not active on chain yet. Wait a minute, then tap Retry escrow setup.',
+      };
+    }
     debugLog(
       'blockchain/index.ts:tryDeployDealEscrow',
       'deploy succeeded',
@@ -213,6 +236,12 @@ export async function tryDeployDealEscrow(
 
 export function usesOnChainEscrow(deal: { escrowContractAddress: string | null }): boolean {
   return !config.mockBlockchain && isOnChainEscrowAddress(deal.escrowContractAddress);
+}
+
+export async function isEscrowOnChainReady(escrowContractAddress: string | null): Promise<boolean> {
+  if (!usesOnChainEscrow({ escrowContractAddress })) return true;
+  if (!escrowContractAddress) return false;
+  return isEscrowContractDeployed(escrowContractAddress);
 }
 
 export async function verifyCustomerDepositOnChain(deal: {
