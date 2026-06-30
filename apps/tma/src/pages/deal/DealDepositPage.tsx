@@ -353,31 +353,10 @@ export function DealDepositPage() {
   }, [deal?.executorUsername, deal?.status, id, refetch, setDeal, token]);
 
   useEffect(() => {
-    const tg = window.Telegram?.WebApp;
-    const mainButton = tg?.MainButton;
-    if (!mainButton || !deal || !canAccessDeposit(deal, user?.id)) {
-      mainButton?.hide();
-      return;
-    }
-
-    const isEscrow =
-      deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT;
-    mainButton.setText(
-      isEscrow ? 'Lock escrow' : `Lock deposit (${deal.depositPercent}%)`,
-    );
-    mainButton.show();
-
-    const onClick = () => {
-      if (!walletConnected) return;
-      void lockDeposit();
-    };
-
-    mainButton.onClick(onClick);
-    return () => {
-      mainButton.offClick(onClick);
-      mainButton.hide();
-    };
-  }, [deal, lockDeposit, user?.id, walletConnected]);
+    const mainButton = window.Telegram?.WebApp?.MainButton;
+    mainButton?.hide();
+    return () => mainButton?.hide();
+  }, []);
 
   if (loading) {
     return (
