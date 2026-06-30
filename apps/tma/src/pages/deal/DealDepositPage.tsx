@@ -24,6 +24,9 @@ import {
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 import { useResolvedWalletAddress } from '../../hooks/useWalletSessionSync';
 
+const TELEGRAM_POPUP_MESSAGE_MAX = 256;
+const TELEGRAM_POPUP_TITLE_MAX = 64;
+
 function confirmTonLock(params: {
   title: string;
   lockedAmount: string;
@@ -31,31 +34,63 @@ function confirmTonLock(params: {
   bufferAmount: string;
   escrowAddress: string;
 }): Promise<boolean> {
-  const message = [
+  const popupMessage = [
+    `Wallet will show ${params.totalAmount} TON (${params.lockedAmount} escrow + up to ${params.bufferAmount} network fee).`,
+    '@wallet may warn about testnet verification.',
+    'Confirm the escrow address shown on this screen before continuing.',
+  ].join(' ');
+
+  const fallbackMessage = [
     `Wallet will show ${params.totalAmount} TON.`,
-    `This includes ${params.lockedAmount} TON for escrow plus up to ${params.bufferAmount} TON for TON network/storage execution.`,
-    '@wallet may show "Transaction verification failed" because this is a testnet escrow contract.',
-    `Proceed only if the recipient is the escrow address shown in Don Trust: ${params.escrowAddress}`,
+    `Escrow: ${params.lockedAmount} TON + up to ${params.bufferAmount} TON fee.`,
+    `Recipient must be: ${params.escrowAddress}`,
   ].join('\n\n');
+
+  const title = params.title.slice(0, TELEGRAM_POPUP_TITLE_MAX);
+  const message =
+    popupMessage.length <= TELEGRAM_POPUP_MESSAGE_MAX
+      ? popupMessage
+      : popupMessage.slice(0, TELEGRAM_POPUP_MESSAGE_MAX - 1);
 
   const showPopup = window.Telegram?.WebApp?.showPopup;
   if (showPopup) {
     return new Promise((resolve) => {
-      showPopup(
-        {
-          title: params.title,
-          message,
-          buttons: [
-            { id: 'confirm', type: 'default', text: 'Continue' },
-            { id: 'cancel', type: 'cancel', text: 'Cancel' },
-          ],
-        },
-        (buttonId?: string) => resolve(buttonId === 'confirm'),
-      );
+      try {
+        showPopup(
+          {
+            title,
+            message,
+            buttons: [
+              { id: 'confirm', type: 'default', text: 'Continue' },
+              { id: 'cancel', type: 'close', text: 'Cancel' },
+            ],
+          },
+          (buttonId?: string) => resolve(buttonId === 'confirm'),
+        );
+      } catch (err) {
+        // #region agent log
+        fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '40b043' },
+          body: JSON.stringify({
+            sessionId: '40b043',
+            location: 'DealDepositPage.tsx:confirmTonLock',
+            message: 'showPopup failed, using confirm fallback',
+            data: {
+              error: err instanceof Error ? err.message : String(err),
+              messageLength: message.length,
+            },
+            hypothesisId: 'H',
+            timestamp: Date.now(),
+          }),
+        }).catch(() => {});
+        // #endregion
+        resolve(window.confirm(fallbackMessage));
+      }
     });
   }
 
-  return Promise.resolve(window.confirm(message));
+  return Promise.resolve(window.confirm(fallbackMessage));
 }
 
 export function DealDepositPage() {
@@ -381,6 +416,9 @@ export function DealDepositPage() {
           {isEscrow ? 'Amount to lock:' : 'Deposit due:'} {depositAmount}
         </p>
         {tonBufferHint && <p className="hint-text">{tonBufferHint}</p>}
+        {deal.escrowContractAddress && (
+          <p className="hint-text">Escrow contract: {deal.escrowContractAddress}</p>
+        )}
         {!walletConnected && <p className="error-text">Connect wallet to continue.</p>}
         {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
         {escrowPending && (
