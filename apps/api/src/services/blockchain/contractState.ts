@@ -13,7 +13,8 @@ export interface ParsedDealEscrowState {
   depositPercent: bigint;
 }
 
-function parseStorageLayout(slice: Slice): ParsedDealEscrowState {
+/** Runtime layout from Tact `loadDealEscrow$Data` (after contract state updates). */
+function parseRuntimeStorageLayout(slice: Slice): ParsedDealEscrowState {
   const sc0 = slice;
   sc0.loadUintBig(64);
   sc0.loadAddress();
@@ -33,6 +34,8 @@ function parseStorageLayout(slice: Slice): ParsedDealEscrowState {
   const customerDeposited = sc1.loadBit();
   const executorDeposited = sc1.loadBit();
   sc1.loadCoins();
+  const sc2 = sc1.loadRef().beginParse();
+  sc2.loadMaybeAddress();
   return {
     customerDeposited,
     executorDeposited,
@@ -43,13 +46,43 @@ function parseStorageLayout(slice: Slice): ParsedDealEscrowState {
   };
 }
 
+/** Init layout from `initDealEscrow_init_args` (fresh deploy before first state write). */
+function parseInitStorageLayout(slice: Slice): ParsedDealEscrowState {
+  slice.loadIntBig(257);
+  slice.loadAddress();
+  slice.loadAddress();
+  const sc1 = slice.loadRef().beginParse();
+  sc1.loadAddress();
+  sc1.loadAddress();
+  sc1.loadAddress();
+  const sc2 = sc1.loadRef().beginParse();
+  const escrowAmount = sc2.loadIntBig(257);
+  const depositPercent = sc2.loadIntBig(257);
+  sc2.loadIntBig(257);
+  const sc3 = sc2.loadRef().beginParse();
+  sc3.loadIntBig(257);
+  const currency = sc3.loadIntBig(257);
+  return {
+    customerDeposited: false,
+    executorDeposited: false,
+    status: 0n,
+    currency,
+    escrowAmount,
+    depositPercent,
+  };
+}
+
 export function parseDealEscrowData(data: Cell): ParsedDealEscrowState | null {
+  const slice = data.beginParse();
+  if (slice.remainingBits < 1) return null;
+  const prefix = slice.preloadUint(1);
+
   try {
-    const slice = data.beginParse();
-    if (slice.remainingBits >= 1 && slice.preloadUint(1) === 0) {
-      slice.loadUint(1);
+    slice.loadUint(1);
+    if (prefix === 1) {
+      return parseRuntimeStorageLayout(slice);
     }
-    return parseStorageLayout(slice);
+    return parseInitStorageLayout(slice);
   } catch {
     return null;
   }
