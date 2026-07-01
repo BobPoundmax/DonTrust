@@ -118,6 +118,45 @@ export async function notifyGraceReminder(
   await notifyParticipant(deal.customer, text, deal.id);
 }
 
+export async function notifyGraceStarted(deal: DealWithParties): Promise<void> {
+  if (!deal.customer?.telegramId) return;
+  const text =
+    `⏳ Grace period started for «${deal.title}».\n\n` +
+    `Review the result, pay, request the remainder, or open a dispute before the settlement deadline.`;
+  await notifyParticipant(deal.customer, text, deal.id);
+}
+
+export async function notifySettlementReminder(
+  deal: DealWithParties,
+  hoursLeft: 24 | 1,
+): Promise<void> {
+  if (!deal.customer?.telegramId) return;
+  const when =
+    hoursLeft === 24
+      ? 'about 1 day'
+      : 'less than 24 hours';
+  const text =
+    `🔔 Settlement deadline for «${deal.title}» is in ${when}.\n\n` +
+    `Pay in full, pay partial, request the remainder, or open a dispute in the app.`;
+  await notifyParticipant(deal.customer, text, deal.id);
+}
+
+export async function notifyClaimAvailable(deal: DealWithParties): Promise<void> {
+  if (!deal.executor?.telegramId) return;
+  const text =
+    `💰 Settlement deadline passed for «${deal.title}».\n\n` +
+    `If the customer did not pay or request the remainder, you can Claim payment in the app.`;
+  await notifyParticipant(deal.executor, text, deal.id);
+}
+
+export async function notifyRemainderRequested(deal: DealWithParties): Promise<void> {
+  if (!deal.executor?.telegramId) return;
+  const text =
+    `📌 The customer requested the remainder on «${deal.title}».\n\n` +
+    `Claim payment is blocked until they cancel, pay, or the dispute is resolved.`;
+  await notifyParticipant(deal.executor, text, deal.id);
+}
+
 export async function notifyDisputeOpened(deal: DealWithParties): Promise<void> {
   const text = `⚖️ Открыт спор по сделке «${deal.title}». Откройте приложение для деталей.`;
   await notifyBothParties(deal, text);

@@ -1,16 +1,16 @@
 import type { Deal, User } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { Currency, amountToChainUnits } from '@dontrust/shared';
-import { config, isBlockchainSigningConfigured } from '../../config.js';
+import { config, isBlockchainSigningConfigured, isEscrowVaultConfigured } from '../../config.js';
 import { prisma } from '../../db.js';
-import { isEscrowContractDeployed, pollEscrowContractDeployed } from './contractState.js';
-import { dealIdToOnChain } from './dealEscrowInit.js';
+import { dealIdToOnChain } from './vaultMessages.js';
 import { MockEscrowBackend } from './mock.js';
 import { TonEscrowBackend } from './ton.js';
 import type { DeployEscrowParams, EscrowBackend } from './types.js';
 import { isOnChainEscrowAddress } from './types.js';
 import { debugLog, walletHint } from '../../lib/debugLog.js';
 import { isTonRateLimitError } from './tonRetry.js';
+import { isVaultContractActive, resolveEscrowVaultAddress } from './vaultState.js';
 
 let backend: EscrowBackend | null = null;
 
@@ -41,9 +41,9 @@ export function deployEscrowFailureMessage(
       if (result.detail && isTonRateLimitError(new Error(result.detail))) {
         return 'TON API rate limit reached. Wait about a minute, then tap Retry escrow setup once.';
       }
-      return result.detail ?? 'Failed to deploy escrow contract. Try again in a moment.';
+      return result.detail ?? 'Failed to register EscrowVault deal. Try again in a moment.';
     default:
-      return 'Escrow contract is not deployed yet.';
+      return 'EscrowVault is not configured yet.';
   }
 }
 
@@ -65,7 +65,7 @@ function buildDeployParams(
 ): DeployEscrowParams {
   const customerAddress = deal.customer.walletAddress;
   if (!customerAddress) {
-    throw new Error('Customer wallet is required for on-chain escrow deploy');
+    throw new Error('Customer wallet is required for on-chain escrow');
   }
 
   return {
@@ -85,53 +85,26 @@ async function resolveExecutorWallet(
   deal: Deal & { executor: User | null },
 ): Promise<string | null> {
   if (deal.executor?.walletAddress) {
-    debugLog(
-      'blockchain/index.ts:resolveExecutorWallet',
-      'executor wallet from deal.executor relation',
-      {
-        dealId: deal.id,
-        executorId: deal.executorId,
-        executorUsername: deal.executorUsername,
-        source: 'executor_relation',
-        wallet: walletHint(deal.executor.walletAddress),
-      },
-      'B',
-    );
     return deal.executor.walletAddress;
   }
   const user = await prisma.user.findFirst({
     where: { username: { equals: deal.executorUsername, mode: 'insensitive' } },
   });
-  debugLog(
-    'blockchain/index.ts:resolveExecutorWallet',
-    'executor wallet username lookup',
-    {
-      dealId: deal.id,
-      executorId: deal.executorId,
-      executorUsername: deal.executorUsername,
-      source: 'username_lookup',
-      userFound: Boolean(user),
-      userId: user?.id ?? null,
-      dbUsername: user?.username ?? null,
-      wallet: walletHint(user?.walletAddress),
-    },
-    'B',
-  );
   return user?.walletAddress ?? null;
 }
 
+/** Registers deal against the singleton EscrowVault (no per-deal deploy). */
 export async function tryDeployDealEscrow(
   deal: Deal & { customer: User; executor: User | null },
 ): Promise<DeployEscrowResult> {
   debugLog(
     'blockchain/index.ts:tryDeployDealEscrow',
-    'deploy attempt start',
+    'vault register attempt',
     {
       dealId: deal.id,
       status: deal.status,
       executorUsername: deal.executorUsername,
       hasEscrowAddress: Boolean(deal.escrowContractAddress),
-      customerWallet: walletHint(deal.customer.walletAddress),
       mockBlockchain: config.mockBlockchain,
       signingConfigured: isBlockchainSigningConfigured(),
     },
@@ -142,56 +115,36 @@ export async function tryDeployDealEscrow(
     return { ok: false, error: 'mock_mode' };
   }
 
-  if (deal.escrowContractAddress) {
-    if (await isEscrowContractDeployed(deal.escrowContractAddress)) {
-      return { ok: true, address: deal.escrowContractAddress };
-    }
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'escrow address in DB but contract not active on chain, redeploying',
-      { dealId: deal.id, escrowAddress: walletHint(deal.escrowContractAddress) },
-      'D',
-    );
+  const vaultAddress = resolveEscrowVaultAddress();
+  if (!vaultAddress || !isEscrowVaultConfigured()) {
+    return { ok: false, error: 'signing_not_configured' };
   }
 
   if (!isBlockchainSigningConfigured()) {
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'deploy blocked: signing not configured',
-      { dealId: deal.id },
-      'D',
-    );
     return { ok: false, error: 'signing_not_configured' };
   }
 
   if (!deal.customer.walletAddress) {
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'deploy blocked: missing customer wallet',
-      { dealId: deal.id, customerId: deal.customerId },
-      'C',
-    );
     return { ok: false, error: 'missing_customer_wallet' };
   }
 
   const executorAddress = await resolveExecutorWallet(deal);
   if (!executorAddress) {
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'deploy blocked: missing executor wallet',
-      {
-        dealId: deal.id,
-        executorUsername: deal.executorUsername,
-        executorId: deal.executorId,
-      },
-      'B',
-    );
     return { ok: false, error: 'missing_executor_wallet' };
   }
 
   try {
+    const vaultActive = await isVaultContractActive(vaultAddress);
+    if (!vaultActive) {
+      return {
+        ok: false,
+        error: 'deploy_failed',
+        detail: 'EscrowVault is not active on chain yet. Wait a minute, then tap Retry escrow setup.',
+      };
+    }
+
     const params = buildDeployParams(deal, executorAddress);
-    const { address, txRef } = await getEscrowBackend().deployEscrow(params);
+    const { address } = await getEscrowBackend().deployEscrow(params);
     await prisma.deal.update({
       where: { id: deal.id },
       data: {
@@ -199,37 +152,11 @@ export async function tryDeployDealEscrow(
         onChainDealId: params.onChainDealId.toString(),
       },
     });
-    console.info('[blockchain] deployed escrow', deal.id, address, txRef.txHash);
-    const active = await pollEscrowContractDeployed(address);
-    if (!active) {
-      debugLog(
-        'blockchain/index.ts:tryDeployDealEscrow',
-        'factory tx sent but escrow contract still not active',
-        { dealId: deal.id, escrowAddress: walletHint(address), txHash: txRef.txHash },
-        'D',
-      );
-      return {
-        ok: false,
-        error: 'deploy_failed',
-        detail: 'Escrow contract is not active on chain yet. Wait a minute, then tap Retry escrow setup.',
-      };
-    }
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'deploy succeeded',
-      { dealId: deal.id, escrowAddress: walletHint(address), txHash: txRef.txHash },
-      'D',
-    );
+    console.info('[blockchain] registered vault deal', deal.id, address, params.onChainDealId.toString());
     return { ok: true, address };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    console.error('[blockchain] deploy failed', deal.id, err);
-    debugLog(
-      'blockchain/index.ts:tryDeployDealEscrow',
-      'deploy failed',
-      { dealId: deal.id, detail, rateLimited: isTonRateLimitError(err instanceof Error ? err : new Error(detail)) },
-      'D',
-    );
+    console.error('[blockchain] vault register failed', deal.id, err);
     return { ok: false, error: 'deploy_failed', detail };
   }
 }
@@ -240,11 +167,14 @@ export function usesOnChainEscrow(deal: { escrowContractAddress: string | null }
 
 export async function isEscrowOnChainReady(escrowContractAddress: string | null): Promise<boolean> {
   if (!usesOnChainEscrow({ escrowContractAddress })) return true;
-  if (!escrowContractAddress) return false;
-  return isEscrowContractDeployed(escrowContractAddress);
+  const vaultAddress = escrowContractAddress ?? resolveEscrowVaultAddress();
+  if (!vaultAddress) return false;
+  return isVaultContractActive(vaultAddress);
 }
 
 export async function verifyCustomerDepositOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<boolean> {
   if (!usesOnChainEscrow(deal)) return true;
@@ -252,6 +182,8 @@ export async function verifyCustomerDepositOnChain(deal: {
 }
 
 export async function verifyExecutorDepositOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<boolean> {
   if (!usesOnChainEscrow(deal)) return true;
@@ -259,42 +191,68 @@ export async function verifyExecutorDepositOnChain(deal: {
 }
 
 export async function verifyReleaseCompleteOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<boolean> {
   if (!usesOnChainEscrow(deal)) return true;
   return getEscrowBackend().verifyReleaseComplete(deal);
 }
 
-export async function releaseOnChainPartial(
-  deal: { id: string; escrowContractAddress: string | null },
-  executorAmountNano: bigint,
-): Promise<string | null> {
+export async function verifyPartialPaymentOnChain(
+  deal: {
+    id: string;
+    onChainDealId: string | null;
+    escrowContractAddress: string | null;
+  },
+  paidAtLeast: bigint,
+): Promise<boolean> {
+  if (!usesOnChainEscrow(deal)) return true;
+  const backend = getEscrowBackend();
+  if (!backend.verifyPartialPayment) return false;
+  return backend.verifyPartialPayment(deal, paidAtLeast);
+}
+
+export async function markDeliveredOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
+  escrowContractAddress: string | null;
+}): Promise<string | null> {
   if (!usesOnChainEscrow(deal)) return null;
+  const tonBackend = getEscrowBackend();
+  if (!('markDelivered' in tonBackend) || typeof tonBackend.markDelivered !== 'function') {
+    return null;
+  }
   try {
-    const txRef = await getEscrowBackend().releasePartial(deal, executorAmountNano);
+    const txRef = await tonBackend.markDelivered(deal);
     return txRef?.txHash ?? null;
   } catch (err) {
-    console.error('[blockchain] partial release failed', deal.id, err);
+    console.error('[blockchain] markDelivered failed', deal.id, err);
     throw err;
   }
 }
 
-export async function triggerOnChainAutoRelease(deal: {
+export async function setDisputedOnChain(deal: {
   id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<string | null> {
   if (!usesOnChainEscrow(deal)) return null;
+  const tonBackend = getEscrowBackend();
+  if (!('setDisputed' in tonBackend) || typeof tonBackend.setDisputed !== 'function') {
+    return null;
+  }
   try {
-    const txRef = await getEscrowBackend().triggerAutoRelease(deal);
+    const txRef = await tonBackend.setDisputed(deal);
     return txRef?.txHash ?? null;
   } catch (err) {
-    console.error('[blockchain] auto-release failed', deal.id, err);
+    console.error('[blockchain] setDisputed failed', deal.id, err);
     throw err;
   }
 }
 
 export async function resolveOnChainDispute(
-  deal: { id: string; escrowContractAddress: string | null },
+  deal: { id: string; onChainDealId: string | null; escrowContractAddress: string | null },
   refundPercent: number,
 ): Promise<string | null> {
   if (!usesOnChainEscrow(deal)) return null;
@@ -302,13 +260,14 @@ export async function resolveOnChainDispute(
     const txRef = await getEscrowBackend().resolveDispute(deal, refundPercent);
     return txRef?.txHash ?? null;
   } catch (err) {
-    console.error('[blockchain] oracle resolve failed', deal.id, err);
+    console.error('[blockchain] vault resolve failed', deal.id, err);
     throw err;
   }
 }
 
 export async function cancelOnChainDeal(deal: {
   id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<string | null> {
   if (!usesOnChainEscrow(deal)) return null;

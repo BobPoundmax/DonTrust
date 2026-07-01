@@ -273,6 +273,57 @@ body {
   margin: 0;
 }
 
+.settlement-timer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settlement-timer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--dontrust-surface);
+  border: 1px solid var(--dontrust-border);
+}
+
+.settlement-timer-card strong {
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--dontrust-text);
+}
+
+.settlement-timer-card--urgent {
+  background: rgba(224, 122, 106, 0.1);
+  border-color: rgba(224, 122, 106, 0.35);
+}
+
+.settlement-timer-card--urgent strong,
+.settlement-timer-card--overdue strong {
+  color: var(--dontrust-danger);
+}
+
+.settlement-timer-card--overdue {
+  border-color: rgba(224, 122, 106, 0.28);
+}
+
+.settlement-timer-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dontrust-hint);
+}
+
+.settlement-timer-date {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--dontrust-hint);
+}
+
 .chat-msg {
   padding: 8px 12px;
   border-radius: 12px;

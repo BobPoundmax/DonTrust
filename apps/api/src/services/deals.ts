@@ -27,10 +27,17 @@ import {
   usesOnChainEscrow,
   verifyCustomerDepositOnChain,
   verifyExecutorDepositOnChain,
+  verifyPartialPaymentOnChain,
   verifyReleaseCompleteOnChain,
-  releaseOnChainPartial,
+  markDeliveredOnChain,
+  setDisputedOnChain,
 } from './blockchain/index.js';
-import { fetchDealEscrowState, fetchDealEscrowExecutorAddress } from './blockchain/contractState.js';
+import { fetchVaultDealForDeal } from './blockchain/vaultState.js';
+import { syncDealFromVault } from './blockchain/vaultSync.js';
+import {
+  computeEffectiveWorkDeadlineAt,
+  resolveSettlementSnapshot,
+} from './settlementFields.js';
 import {
   depositAmount,
   mockTxHash,
@@ -52,6 +59,7 @@ import {
   notifyDealInvite,
   notifyDisputeAppealed,
   notifyDisputeOpened,
+  notifyGraceStarted,
   notifyNewChatMessage,
 } from './notifications.js';
 import { runMessageModeration } from './moderator.js';
@@ -571,7 +579,8 @@ export async function confirmExecutorDeposit(
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = requireWallet(user);
-  const onChainExecutor = await fetchDealEscrowExecutorAddress(deal.escrowContractAddress);
+  const vaultDeal = deal.escrowContractAddress ? await fetchVaultDealForDeal(deal) : null;
+  const onChainExecutor = vaultDeal?.executorAddress ?? null;
   if (onChainExecutor && !tonAddressesEqual(onChainExecutor, wallet)) {
     throw new HTTPException(400, {
       message: `Your connected wallet does not match the escrow contract (${maskWalletAddress(onChainExecutor)}). Connect that wallet before paying the deposit.`,
@@ -617,11 +626,14 @@ export async function acceptDeal(dealId: string, userId: string) {
 
   const wallet = requireWallet(user);
   if (!config.mockBlockchain && deal.escrowContractAddress) {
-    const onChainExecutor = await fetchDealEscrowExecutorAddress(deal.escrowContractAddress);
-    if (onChainExecutor && !tonAddressesEqual(onChainExecutor, wallet)) {
-      throw new HTTPException(400, {
-        message: `Your connected wallet does not match the escrow contract (${maskWalletAddress(onChainExecutor)}). Connect that wallet or ask the customer to cancel and recreate the offer.`,
-      });
+    const vaultDeal = await fetchVaultDealForDeal(deal);
+    if (vaultDeal?.executorAddress) {
+      const onChainExecutor = vaultDeal.executorAddress;
+      if (!tonAddressesEqual(onChainExecutor, wallet)) {
+        throw new HTTPException(400, {
+          message: `Your connected wallet does not match the escrow contract (${maskWalletAddress(onChainExecutor)}). Connect that wallet or ask the customer to cancel and recreate the offer.`,
+        });
+      }
     }
   }
 
@@ -674,49 +686,18 @@ export async function mockExecutorDeposit(dealId: string, userId: string) {
 }
 
 async function customerEscrowLockedOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<boolean> {
   if (!usesOnChainEscrow(deal)) return false;
   return verifyCustomerDepositOnChain(deal);
 }
 
-const PRE_ACTIVE_SYNC_STATUSES: DealStatus[] = [
-  DealStatus.DRAFT,
-  DealStatus.AWAITING_CUSTOMER_DEPOSIT,
-  DealStatus.AWAITING_EXECUTOR,
-  DealStatus.AWAITING_EXECUTOR_DEPOSIT,
-];
-
 export async function reconcileDealStatusWithChain(
   deal: Prisma.DealGetPayload<{ include: { customer: true; executor: true } }>,
 ) {
-  if (config.mockBlockchain || !deal.escrowContractAddress) return deal;
-  if (!PRE_ACTIVE_SYNC_STATUSES.includes(deal.status as DealStatus)) return deal;
-
-  const chain = await fetchDealEscrowState(deal.escrowContractAddress);
-  if (!chain) return deal;
-
-  let nextStatus: DealStatus | null = null;
-  if (chain.customerDeposited && chain.executorDeposited) {
-    nextStatus = DealStatus.ACTIVE;
-  } else if (chain.customerDeposited && deal.executorId) {
-    nextStatus = DealStatus.AWAITING_EXECUTOR_DEPOSIT;
-  } else if (chain.customerDeposited) {
-    nextStatus = DealStatus.AWAITING_EXECUTOR;
-  } else if (deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT) {
-    nextStatus = DealStatus.DRAFT;
-  }
-
-  if (!nextStatus || nextStatus === deal.status) return deal;
-
-  return prisma.deal.update({
-    where: { id: deal.id },
-    data: {
-      status: nextStatus,
-      ...(nextStatus === DealStatus.ACTIVE ? { depositDeadlineAt: null } : {}),
-    },
-    include: { customer: true, executor: true },
-  });
+  return syncDealFromVault(deal);
 }
 
 export async function cancelDeal(dealId: string, userId: string) {
@@ -999,6 +980,10 @@ export async function uploadResult(
     throw new HTTPException(400, { message: 'Cannot upload result in current status' });
   }
 
+  if (usesOnChainEscrow(deal)) {
+    await markDeliveredOnChain(deal);
+  }
+
   const updated = await prisma.deal.update({
     where: { id: deal.id },
     data: {
@@ -1010,7 +995,7 @@ export async function uploadResult(
     include: { customer: true, executor: true },
   });
 
-  return toDealDto(updated);
+  return enrichDealDto(updated);
 }
 
 export async function processAcceptance(
@@ -1025,7 +1010,8 @@ export async function processAcceptance(
   if (
     deal.status !== DealStatus.AWAITING_ACCEPTANCE &&
     deal.status !== DealStatus.RENEGOTIATION &&
-    deal.status !== DealStatus.GRACE_PERIOD
+    deal.status !== DealStatus.GRACE_PERIOD &&
+    deal.status !== DealStatus.DISPUTED
   ) {
     throw new HTTPException(400, { message: 'Deal is not awaiting acceptance' });
   }
@@ -1035,7 +1021,7 @@ export async function processAcceptance(
       const verified = await verifyReleaseCompleteOnChain(deal);
       if (!verified) {
         throw new HTTPException(408, {
-          message: 'On-chain release not confirmed yet — send ReleaseFull from your wallet first',
+          message: 'On-chain release not confirmed yet — send Release from your wallet first',
         });
       }
     }
@@ -1044,6 +1030,12 @@ export async function processAcceptance(
     const wallet = deal.executor?.walletAddress ?? customer.walletAddress ?? 'unknown';
 
     const updated = await prisma.$transaction(async (tx) => {
+      if (deal.status === DealStatus.DISPUTED) {
+        await tx.dispute.updateMany({
+          where: { dealId: deal.id, status: { not: DisputeStatus.RESOLVED } },
+          data: { status: DisputeStatus.RESOLVED, resolvedAt: new Date() },
+        });
+      }
       await tx.mockTransaction.create({
         data: {
           dealId: deal.id,
@@ -1063,7 +1055,7 @@ export async function processAcceptance(
         include: { customer: true, executor: true },
       });
     });
-    return toDealDto(updated);
+    return enrichDealDto(updated);
   }
 
   if (!body.amount) {
@@ -1071,10 +1063,44 @@ export async function processAcceptance(
   }
 
   const partial = new Decimal(body.amount);
-  if (partial.lte(0) || partial.gte(deal.amount)) {
+  if (partial.lte(0) || partial.gt(deal.amount)) {
     throw new HTTPException(400, {
-      message: 'Partial amount must be greater than 0 and less than deal amount',
+      message: 'Partial amount must be greater than 0 and not exceed deal amount',
     });
+  }
+
+  if (usesOnChainEscrow(deal)) {
+    const partialUnits = amountToChainUnits(partial.toString(), deal.currency as Currency);
+    const verified = await verifyPartialPaymentOnChain(deal, partialUnits);
+    if (!verified) {
+      throw new HTTPException(408, {
+        message: 'On-chain partial payment not confirmed yet — send PayPartial from your wallet first',
+      });
+    }
+    const vaultDeal = await fetchVaultDealForDeal(deal);
+    const completed = Boolean(vaultDeal && vaultDeal.balance === 0n);
+    const executorWallet = deal.executor?.walletAddress ?? 'unknown';
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.mockTransaction.create({
+        data: {
+          dealId: deal.id,
+          type: 'release_partial',
+          mockTxHash: mockTxHash(),
+          walletAddress: executorWallet,
+          amount: partial,
+        },
+      });
+      return tx.deal.update({
+        where: { id: deal.id },
+        data: {
+          status: completed ? DealStatus.COMPLETED : DealStatus.AWAITING_ACCEPTANCE,
+          agreedAmount: partial,
+          ...(completed ? closedAtNow() : {}),
+        },
+        include: { customer: true, executor: true },
+      });
+    });
+    return enrichDealDto(updated);
   }
 
   const updated = await prisma.deal.update({
@@ -1099,20 +1125,10 @@ export async function executorAgreeRenegotiation(dealId: string, userId: string)
   }
 
   const wallet = deal.executor?.walletAddress ?? 'unknown';
-  let txHash = mockTxHash();
   if (usesOnChainEscrow(deal)) {
-    const onChainTx = await releaseOnChainPartial(
-      deal,
-      amountToChainUnits(deal.agreedAmount.toString(), deal.currency as Currency),
-    );
-    if (!onChainTx) {
-      throw new HTTPException(500, { message: 'On-chain partial release failed' });
-    }
-    txHash = onChainTx;
-    const verified = await verifyReleaseCompleteOnChain(deal);
-    if (!verified) {
-      throw new HTTPException(408, { message: 'On-chain partial release not confirmed yet' });
-    }
+    throw new HTTPException(410, {
+      message: 'On-chain partial payments are settled by customer PayPartial and do not need executor agreement',
+    });
   }
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -1120,7 +1136,7 @@ export async function executorAgreeRenegotiation(dealId: string, userId: string)
       data: {
         dealId: deal.id,
         type: 'release_partial',
-        mockTxHash: txHash,
+        mockTxHash: mockTxHash(),
         walletAddress: wallet,
         amount: deal.agreedAmount,
       },
@@ -1165,6 +1181,10 @@ export async function openDispute(
     throw new HTTPException(400, { message: 'Executor slider must be 1-100' });
   }
 
+  if (usesOnChainEscrow(deal)) {
+    await setDisputedOnChain(deal);
+  }
+
   const updated = await prisma.$transaction(async (tx) => {
     await tx.dispute.upsert({
       where: { dealId: deal.id },
@@ -1200,7 +1220,7 @@ export async function openDispute(
   void notifyDisputeOpened(updated).catch((err) => console.error('[notify] dispute', err));
   scheduleDisputeResolution(deal.id);
 
-  return toDealDto(updated);
+  return enrichDealDto(updated);
 }
 
 function scheduleDisputeResolution(dealId: string): void {
@@ -1381,7 +1401,7 @@ export async function getDispute(dealId: string, userId: string) {
  * Starts the grace period once the deadline passes. EscrowVault v3.1 (ADR-0018)
  * removed oracle auto-release/auto-refund cron transactions — settlement after
  * grace is a direct on-chain action by customer (Release/RequestRemainder) or
- * executor (ClaimRemaining/DeclineRemaining), wired up in a later phase. This
+ * executor (ClaimRemaining/DeclineRemaining). This
  * cron only flips the status so the UI can show grace-period banners/timers.
  */
 export async function processGracePeriodTransitions() {
@@ -1389,7 +1409,6 @@ export async function processGracePeriodTransitions() {
   const deals = await prisma.deal.findMany({
     where: {
       graceStartedAt: null,
-      deadline: { lt: now },
       OR: [
         { status: DealStatus.ACTIVE },
         { status: DealStatus.AWAITING_ACCEPTANCE },
@@ -1400,10 +1419,22 @@ export async function processGracePeriodTransitions() {
 
   let graceStarted = 0;
   for (const deal of deals) {
+    const snapshot = await resolveSettlementSnapshot(deal);
+    const workDeadline = computeEffectiveWorkDeadlineAt(deal.deadline, snapshot.onChainDeadline);
+    if (workDeadline > now) continue;
+
+    const notifyGrace = !deal.graceStartedNotifySentAt;
     await prisma.deal.update({
       where: { id: deal.id },
-      data: { status: DealStatus.GRACE_PERIOD, graceStartedAt: now },
+      data: {
+        status: DealStatus.GRACE_PERIOD,
+        graceStartedAt: now,
+        ...(notifyGrace ? { graceStartedNotifySentAt: now } : {}),
+      },
     });
+    if (notifyGrace) {
+      await notifyGraceStarted({ ...deal, graceStartedAt: now });
+    }
     graceStarted += 1;
   }
 

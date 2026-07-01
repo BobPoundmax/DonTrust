@@ -48,27 +48,6 @@ export function normalizeTonConnectAddress(address: string): string {
 export function buildSendTransactionRequest(
   messages: SendTransactionRequest['messages'],
 ): SendTransactionRequest {
-  // #region agent log
-  fetch('http://127.0.0.1:7477/ingest/b14186dd-dd2e-4148-9e81-ec9b084b1fed', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'ab1b0b' },
-    body: JSON.stringify({
-      sessionId: 'ab1b0b',
-      hypothesisId: 'G',
-      location: 'tonConnectConfig.ts:buildSendTransactionRequest',
-      message: 'tonconnect tx request',
-      data: {
-        network: tonConnectChain(),
-        twaReturnUrl: buildTwaReturnUrl(),
-        messageCount: messages.length,
-        addresses: messages.map((m) => m.address),
-        amounts: messages.map((m) => m.amount),
-      },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
-
   return {
     validUntil: tonConnectValidUntil(),
     network: tonConnectChain(),

@@ -129,7 +129,11 @@ export async function adminResolveDispute(
   const wallet = deal.executor?.walletAddress ?? 'unknown';
   let txHash = mockTxHash();
   const onChainTx = await resolveOnChainDispute(
-    { id: deal.id, escrowContractAddress: deal.escrowContractAddress ?? null },
+    {
+      id: deal.id,
+      onChainDealId: deal.onChainDealId,
+      escrowContractAddress: deal.escrowContractAddress ?? null,
+    },
     refundPercent,
   );
   if (onChainTx) txHash = onChainTx;
@@ -180,6 +184,7 @@ export async function executeDisputeRelease(
   deal: {
     id: string;
     amount: Decimal;
+    onChainDealId: string | null;
     escrowContractAddress?: string | null;
     executor: { walletAddress: string | null } | null;
   },
@@ -190,7 +195,11 @@ export async function executeDisputeRelease(
   const wallet = deal.executor?.walletAddress ?? 'unknown';
   let txHash = mockTxHash();
   const onChainTx = await resolveOnChainDispute(
-    { id: deal.id, escrowContractAddress: deal.escrowContractAddress ?? null },
+    {
+      id: deal.id,
+      onChainDealId: deal.onChainDealId,
+      escrowContractAddress: deal.escrowContractAddress ?? null,
+    },
     refundPercent,
   );
   if (onChainTx) txHash = onChainTx;

@@ -8,9 +8,19 @@ import { retryStuckArbitrations } from '../services/ai/arbitration.js';
 import {
   notifyDeadlineReminder,
   notifyGraceReminder,
+  notifyGraceStarted,
+  notifySettlementReminder,
+  notifyClaimAvailable,
+  notifyRemainderRequested,
 } from '../services/notifications.js';
+import {
+  computeSettlementDeadlineAt,
+  resolveSettlementSnapshot,
+} from '../services/settlementFields.js';
 
 const INTERVAL_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
 export async function processDeadlineReminders(): Promise<number> {
   const now = new Date();
@@ -76,6 +86,88 @@ export async function processGraceReminders(): Promise<number> {
       sent += 1;
     }
   }
+  return sent;
+}
+
+const SETTLEMENT_NOTIFY_STATUSES: DealStatus[] = [
+  DealStatus.AWAITING_ACCEPTANCE,
+  DealStatus.GRACE_PERIOD,
+  DealStatus.RENEGOTIATION,
+  DealStatus.DISPUTED,
+];
+
+export async function processSettlementReminders(): Promise<number> {
+  const now = new Date();
+
+  const deals = await prisma.deal.findMany({
+    where: {
+      status: { in: SETTLEMENT_NOTIFY_STATUSES },
+    },
+    include: { customer: true, executor: true },
+  });
+
+  let sent = 0;
+  for (const deal of deals) {
+    const snapshot = await resolveSettlementSnapshot(deal);
+    const settlementAt = computeSettlementDeadlineAt(
+      deal.deadline,
+      deal.gracePeriodDays,
+      snapshot.onChainDeadline,
+    );
+    const remainingMs = settlementAt.getTime() - now.getTime();
+
+    if (remainingMs > 0) {
+      if (
+        remainingMs <= DAY_MS + HOUR_MS &&
+        remainingMs > DAY_MS - HOUR_MS &&
+        !deal.settlementReminder1dSentAt
+      ) {
+        await notifySettlementReminder(deal, 24);
+        await prisma.deal.update({
+          where: { id: deal.id },
+          data: { settlementReminder1dSentAt: now },
+        });
+        sent += 1;
+      } else if (
+        remainingMs <= DAY_MS &&
+        remainingMs > HOUR_MS &&
+        !deal.settlementReminder24hSentAt
+      ) {
+        await notifySettlementReminder(deal, 1);
+        await prisma.deal.update({
+          where: { id: deal.id },
+          data: { settlementReminder24hSentAt: now },
+        });
+        sent += 1;
+      }
+    }
+
+    if (
+      remainingMs <= 0 &&
+      snapshot.vaultBalanceNano &&
+      snapshot.vaultBalanceNano !== '0' &&
+      !snapshot.remainderRequested &&
+      deal.status !== DealStatus.DISPUTED &&
+      !deal.claimAvailableReminderSentAt
+    ) {
+      await notifyClaimAvailable(deal);
+      await prisma.deal.update({
+        where: { id: deal.id },
+        data: { claimAvailableReminderSentAt: now },
+      });
+      sent += 1;
+    }
+
+    if (snapshot.remainderRequested && !deal.remainderRequestedNotifySentAt) {
+      await notifyRemainderRequested(deal);
+      await prisma.deal.update({
+        where: { id: deal.id },
+        data: { remainderRequestedNotifySentAt: now },
+      });
+      sent += 1;
+    }
+  }
+
   return sent;
 }
 
@@ -162,8 +254,9 @@ export function startNotificationCron() {
     try {
       const deadline = await processDeadlineReminders();
       const grace = await processGraceReminders();
-      if (deadline > 0 || grace > 0) {
-        console.log('[notify-cron]', { deadline, grace });
+      const settlement = await processSettlementReminders();
+      if (deadline > 0 || grace > 0 || settlement > 0) {
+        console.log('[notify-cron]', { deadline, grace, settlement });
       }
     } catch (err) {
       console.error('[notify-cron] error', err);

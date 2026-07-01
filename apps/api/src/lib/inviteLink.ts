@@ -4,10 +4,14 @@ import {
   DealStatus,
   type DealDto,
 } from '@dontrust/shared';
-import type { Deal, User } from '@prisma/client';
+import type { Deal, User, Prisma } from '@prisma/client';
 import { areInviteLinksEnabled, config } from '../config.js';
 import { isEscrowOnChainReady } from '../services/blockchain/index.js';
-import { fetchDealEscrowExecutorAddress } from '../services/blockchain/contractState.js';
+import { fetchVaultDealForDeal } from '../services/blockchain/vaultState.js';
+import { syncDealFromVault } from '../services/blockchain/vaultSync.js';
+
+type DealWithParticipants = Prisma.DealGetPayload<{ include: { customer: true; executor: true } }>;
+import { applySettlementFields } from '../services/settlementFields.js';
 import { normalizeUsername, toDealDto } from './mappers.js';
 import { prisma } from '../db.js';
 
@@ -62,12 +66,21 @@ async function applyInviteFields(
 export async function enrichDealDto(
   deal: Deal & { customer?: User; executor?: User | null },
 ): Promise<DealDto> {
-  const dto = toDealDto(deal);
+  const withParticipants = deal.customer
+    ? (deal as DealWithParticipants)
+    : await prisma.deal.findUniqueOrThrow({
+        where: { id: deal.id },
+        include: { customer: true, executor: true },
+      });
+  const synced = await syncDealFromVault(withParticipants);
+  let dto = toDealDto(synced);
+  dto = await applySettlementFields(dto, synced);
+
   if (!config.mockBlockchain && dto.escrowContractAddress) {
     dto.escrowOnChainReady = await isEscrowOnChainReady(dto.escrowContractAddress);
     if (dto.escrowOnChainReady) {
-      dto.expectedExecutorWallet =
-        (await fetchDealEscrowExecutorAddress(dto.escrowContractAddress)) ?? null;
+      const vaultDeal = await fetchVaultDealForDeal(synced);
+      dto.expectedExecutorWallet = vaultDeal?.executorAddress ?? synced.executor?.walletAddress ?? null;
     }
   }
 
@@ -82,30 +95,6 @@ export async function enrichDealDto(
 export async function enrichDealDtos(
   deals: Array<Deal & { customer?: User; executor?: User | null }>,
 ): Promise<DealDto[]> {
-  const dtos = deals.map(toDealDto);
-  const awaiting = deals.filter((d) => d.status === DealStatus.AWAITING_EXECUTOR);
-  if (awaiting.length === 0) {
-    return dtos;
-  }
-
-  const registeredByUsername = new Map<string, boolean>();
-  for (const deal of awaiting) {
-    if (!registeredByUsername.has(deal.executorUsername)) {
-      registeredByUsername.set(
-        deal.executorUsername,
-        await isExecutorRegistered(deal.executorUsername),
-      );
-    }
-  }
-
-  return Promise.all(
-    dtos.map(async (dto, index) => {
-      const deal = deals[index];
-      if (deal.status !== DealStatus.AWAITING_EXECUTOR) {
-        return dto;
-      }
-      const executorRegistered = registeredByUsername.get(deal.executorUsername)!;
-      return applyInviteFields(dto, deal.id, executorRegistered);
-    }),
-  );
+  const dtos = await Promise.all(deals.map((deal) => enrichDealDto(deal)));
+  return dtos;
 }

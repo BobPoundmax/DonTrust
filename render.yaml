@@ -55,8 +55,8 @@ services:
         value: kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex
       - key: PLATFORM_ORACLE_ADDRESS
         value: kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex
-      - key: ESCROW_FACTORY_ADDRESS
-        value: kQBWOqWQjDLasA0Z8efwOzHx61KJctgfqAiuZSdsxMRuXccr
+      - key: ESCROW_VAULT_ADDRESS
+        value: kQBNq6WLimDO6CTCeTheRtpP_fy_1h4l_b0CxbpJylpki0dI
       - key: USDT_JETTON_MASTER
         value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
       - key: TONCENTER_API_KEY
@@ -77,6 +77,8 @@ services:
         sync: false
       - key: VITE_TON_NETWORK
         value: testnet
+      - key: VITE_ESCROW_VAULT_ADDRESS
+        value: kQBNq6WLimDO6CTCeTheRtpP_fy_1h4l_b0CxbpJylpki0dI
       - key: VITE_USDT_JETTON_MASTER
         value: kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy
     routes:

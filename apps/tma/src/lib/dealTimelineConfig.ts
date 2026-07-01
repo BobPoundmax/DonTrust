@@ -118,7 +118,7 @@ const TRUNK_STEPS: TimelineStepDef[] = [
   },
   {
     key: 'paid',
-    label: 'Payment released',
+    label: 'Payment settled',
     variant: 'trunk',
     reached: (d) => d.status === DealStatus.COMPLETED,
     isCurrent: () => false,
@@ -224,12 +224,12 @@ export function buildTimelineHint(deal: DealDto, userId: string | undefined): st
     if (customer) {
       const remaining = graceDaysRemaining(deal);
       if (remaining !== null && remaining > 0) {
-        return `${remaining} day${remaining === 1 ? '' : 's'} left to accept or dispute before auto-release.`;
+        return `${remaining} day${remaining === 1 ? '' : 's'} left to accept, request remainder, or dispute before Claim payment opens.`;
       }
-      return `${days} day window to accept or dispute before auto-release to the executor.`;
+      return `${days} day settlement window to accept, request remainder, or dispute before executor Claim payment.`;
     }
     if (executor) {
-      return 'Waiting for customer acceptance or dispute resolution.';
+      return 'Waiting for customer acceptance. Claim payment opens after settlement deadline if no request or dispute blocks it.';
     }
   }
 

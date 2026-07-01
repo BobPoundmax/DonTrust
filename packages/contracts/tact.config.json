@@ -10,6 +10,16 @@
         "external": false
       },
       "mode": "full"
+    },
+    {
+      "name": "EscrowVault",
+      "path": "contracts/escrow_vault.tact",
+      "output": "build/EscrowVault",
+      "options": {
+        "debug": false,
+        "external": false
+      },
+      "mode": "full"
     }
   ]
 }

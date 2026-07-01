@@ -1,124 +1,177 @@
 import { Address } from '@ton/core';
 import { config } from '../../config.js';
-import { pollDealEscrowState, STATUS_COMPLETED } from './contractState.js';
 import {
-  buildCancelDealBody,
-  buildCreateDealBody,
-  buildOracleResolveBody,
-  buildReleasePartialBody,
-  buildTriggerAutoReleaseBody,
-  computeDealEscrowAddress,
-  formatOnChainAddress,
-} from './dealEscrowInit.js';
+  fetchVaultDealState,
+  pollVaultDealState,
+  resolveEscrowVaultAddress,
+  resolveOnChainDealId,
+  VAULT_STATUS_ACTIVE,
+  VAULT_STATUS_CANCELLED,
+  VAULT_STATUS_COMPLETED,
+  VAULT_STATUS_OPEN,
+} from './vaultState.js';
+import {
+  buildCancelOpenDealBody,
+  buildMarkDeliveredBody,
+  buildResolveBody,
+  buildSetDisputedBody,
+} from './vaultMessages.js';
 import { getPlatformWalletAddress, sendOracleMessage } from './tonWallet.js';
 import type { DeployEscrowParams, EscrowBackend, EscrowDealRef, EscrowTxRef } from './types.js';
 
 export class TonEscrowBackend implements EscrowBackend {
   readonly mode = 'ton' as const;
-  private readonly testnet = config.tonNetwork === 'testnet';
 
-  private requireAddress(deal: EscrowDealRef): string {
-    if (!deal.escrowContractAddress) {
-      throw new Error('Escrow contract address is missing');
+  private requireVaultAddress(): string {
+    const address = resolveEscrowVaultAddress();
+    if (!address) {
+      throw new Error('ESCROW_VAULT_ADDRESS is not configured');
     }
-    return deal.escrowContractAddress;
+    return address;
+  }
+
+  private requireOnChainDealId(deal: EscrowDealRef): bigint {
+    return resolveOnChainDealId(deal);
   }
 
   async deployEscrow(params: DeployEscrowParams): Promise<{ address: string; txRef: EscrowTxRef }> {
-    if (!config.escrowFactoryAddress) {
-      throw new Error('ESCROW_FACTORY_ADDRESS is not configured');
-    }
-
-    const platformAddress = await getPlatformWalletAddress();
-
-    const dealAddress = computeDealEscrowAddress({
-      onChainDealId: params.onChainDealId,
-      customerAddress: params.customerAddress,
-      executorAddress: params.executorAddress,
-      oracleAddress: platformAddress,
-      treasuryAddress: platformAddress,
-      jettonMasterAddress: config.usdtJettonMaster,
-      escrowAmountNano: params.escrowAmountNano,
-      depositPercent: params.depositPercent,
-      deadlineUnix: params.deadlineUnix,
-      gracePeriodSeconds: params.gracePeriodSeconds,
-      currency: params.currency,
-      testnet: this.testnet,
-    });
-
-    const body = buildCreateDealBody({
-      onChainDealId: params.onChainDealId,
-      customerAddress: params.customerAddress,
-      executorAddress: params.executorAddress,
-      escrowAmountNano: params.escrowAmountNano,
-      depositPercent: params.depositPercent,
-      deadlineUnix: params.deadlineUnix,
-      gracePeriodSeconds: params.gracePeriodSeconds,
-      currency: params.currency,
-    });
-
-    const txHash = await sendOracleMessage({
-      to: Address.parse(config.escrowFactoryAddress),
-      body,
-      valueTon: '0.15',
-    });
-
+    const vaultAddress = this.requireVaultAddress();
     return {
-      address: formatOnChainAddress(dealAddress, this.testnet),
-      txRef: { txHash, onChain: true },
+      address: vaultAddress,
+      txRef: { txHash: `vault-register:${params.onChainDealId.toString()}`, onChain: true },
     };
   }
 
   async verifyCustomerDeposit(deal: EscrowDealRef): Promise<boolean> {
-    const address = this.requireAddress(deal);
-    const state = await pollDealEscrowState(address, (s) => s.customerDeposited);
-    return Boolean(state?.customerDeposited);
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const state = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.status === VAULT_STATUS_OPEN && s.balance > 0n,
+    );
+    return Boolean(state);
   }
 
   async verifyExecutorDeposit(deal: EscrowDealRef): Promise<boolean> {
-    const address = this.requireAddress(deal);
-    const state = await pollDealEscrowState(address, (s) => s.executorDeposited);
-    return Boolean(state?.executorDeposited);
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const state = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.feePaid && s.status === VAULT_STATUS_ACTIVE,
+    );
+    return Boolean(state);
   }
 
   async verifyReleaseComplete(deal: EscrowDealRef): Promise<boolean> {
-    const address = this.requireAddress(deal);
-    const state = await pollDealEscrowState(address, (s) => s.status === STATUS_COMPLETED);
-    return Boolean(state && state.status === STATUS_COMPLETED);
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const state = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.status === VAULT_STATUS_COMPLETED || s.balance === 0n,
+    );
+    return Boolean(state);
   }
 
-  async releasePartial(
-    deal: EscrowDealRef,
-    executorAmountNano: bigint,
-  ): Promise<EscrowTxRef | null> {
-    const txHash = await sendOracleMessage({
-      to: Address.parse(this.requireAddress(deal)),
-      body: buildReleasePartialBody(executorAmountNano),
-    });
-    return { txHash, onChain: true };
-  }
-
-  async triggerAutoRelease(deal: EscrowDealRef): Promise<EscrowTxRef | null> {
-    const txHash = await sendOracleMessage({
-      to: Address.parse(this.requireAddress(deal)),
-      body: buildTriggerAutoReleaseBody(),
-    });
-    return { txHash, onChain: true };
+  async verifyPartialPayment(deal: EscrowDealRef, paidAtLeast: bigint): Promise<boolean> {
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const state = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.escrowAmount >= s.balance && s.escrowAmount - s.balance >= paidAtLeast,
+    );
+    return Boolean(state);
   }
 
   async resolveDispute(deal: EscrowDealRef, refundPercent: number): Promise<EscrowTxRef | null> {
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
     const txHash = await sendOracleMessage({
-      to: Address.parse(this.requireAddress(deal)),
-      body: buildOracleResolveBody(refundPercent),
+      to: Address.parse(vaultAddress),
+      body: buildResolveBody(onChainDealId, refundPercent),
     });
+    const settled = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.status === VAULT_STATUS_COMPLETED || s.balance === 0n,
+      120_000,
+    );
+    if (!settled) {
+      console.warn('[blockchain] vault Resolve sent but settlement not confirmed', deal.id);
+    }
     return { txHash, onChain: true };
   }
 
   async cancelDeal(deal: EscrowDealRef): Promise<EscrowTxRef | null> {
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const state = await fetchVaultDealState(vaultAddress, onChainDealId);
+    if (!state || state.status !== VAULT_STATUS_OPEN || state.balance <= 0n) {
+      return null;
+    }
     const txHash = await sendOracleMessage({
-      to: Address.parse(this.requireAddress(deal)),
-      body: buildCancelDealBody(),
+      to: Address.parse(vaultAddress),
+      body: buildCancelOpenDealBody(onChainDealId),
     });
+    const cancelled = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.status === VAULT_STATUS_CANCELLED || s.balance === 0n,
+      120_000,
+    );
+    if (!cancelled) {
+      console.warn('[blockchain] vault CancelOpenDeal sent but cancellation not confirmed', deal.id);
+    }
     return { txHash, onChain: true };
   }
+
+  async markDelivered(deal: EscrowDealRef): Promise<EscrowTxRef | null> {
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const txHash = await sendOracleMessage({
+      to: Address.parse(vaultAddress),
+      body: buildMarkDeliveredBody(onChainDealId),
+    });
+    const mirrored = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.resultDelivered,
+      120_000,
+    );
+    if (!mirrored) {
+      throw new Error('Vault MarkDelivered was not confirmed');
+    }
+    return { txHash, onChain: true };
+  }
+
+  async setDisputed(deal: EscrowDealRef): Promise<EscrowTxRef | null> {
+    const vaultAddress = deal.escrowContractAddress ?? this.requireVaultAddress();
+    const onChainDealId = this.requireOnChainDealId(deal);
+    const txHash = await sendOracleMessage({
+      to: Address.parse(vaultAddress),
+      body: buildSetDisputedBody(onChainDealId),
+    });
+    const mirrored = await pollVaultDealState(
+      vaultAddress,
+      onChainDealId,
+      (s) => s.disputed,
+      120_000,
+    );
+    if (!mirrored) {
+      throw new Error('Vault SetDisputed was not confirmed');
+    }
+    return { txHash, onChain: true };
+  }
+}
+
+export async function getConfiguredVaultAddress(): Promise<string> {
+  const address = resolveEscrowVaultAddress();
+  if (!address) {
+    throw new Error('ESCROW_VAULT_ADDRESS is not configured');
+  }
+  await getPlatformWalletAddress();
+  return address;
 }

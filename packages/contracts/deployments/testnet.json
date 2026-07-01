@@ -5,5 +5,6 @@
   "deployerAddress": "kQAOZFnm2h4z7poM5pOqi_XPb_UA1JTSgqV4i1EHxCQXmkex",
   "jettonMaster": "kQD0GKBM8ZbryVk2aESmzfU6b9b_8era_IkvBSELujFZPsyy",
   "network": "testnet",
-  "deployedAt": "2026-06-30T02:57:14.534Z"
+  "deployedAt": "2026-07-01T19:16:54.768Z",
+  "escrowVaultAddress": "kQBNq6WLimDO6CTCeTheRtpP_fy_1h4l_b0CxbpJylpki0dI"
 }

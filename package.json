@@ -16,6 +16,8 @@
     "contracts:test": "npm run test -w @dontrust/contracts",
     "contracts:deploy:testnet": "npm run deploy:testnet -w @dontrust/contracts",
     "contracts:deploy:testnet:render": "npm run deploy:testnet:render -w @dontrust/contracts",
+    "contracts:deploy:vault:testnet": "npm run deploy:vault:testnet -w @dontrust/contracts",
+    "contracts:deploy:vault:testnet:render": "npm run deploy:vault:testnet:render -w @dontrust/contracts",
     "check:openrouter": "npm run check:openrouter -w @dontrust/api",
     "check:openrouter:render": "npm run check:openrouter:render -w @dontrust/api",
     "check:blockchain": "npm run check:blockchain -w @dontrust/api"

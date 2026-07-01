@@ -42,6 +42,7 @@ export function toDealDto(
     gracePeriodDays: deal.gracePeriodDays,
     graceStartedAt: deal.graceStartedAt?.toISOString() ?? null,
     escrowContractAddress: deal.escrowContractAddress ?? null,
+    onChainDealId: deal.onChainDealId ?? null,
     executorUsername: deal.executorUsername,
     customerId: deal.customerId,
     executorId: deal.executorId,

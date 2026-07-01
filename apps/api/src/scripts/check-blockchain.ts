@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url';
 import {
   config,
   isBlockchainSigningConfigured,
-  isEscrowFactoryConfigured,
+  isEscrowVaultConfigured,
   isPlatformOracleConfigured,
   isPlatformWalletConfigured,
 } from '../config.js';
-import { computeDealEscrowAddress, dealIdToOnChain } from '../services/blockchain/dealEscrowInit.js';
 import { createTonClient, getOracleWallet, getPlatformWalletAddress } from '../services/blockchain/tonWallet.js';
-import { Currency } from '@dontrust/shared';
+import { dealIdToOnChain } from '../services/blockchain/vaultMessages.js';
+import { isVaultContractActive, resolveEscrowVaultAddress } from '../services/blockchain/vaultState.js';
 
 async function main() {
   console.log('Don Trust — blockchain configuration check\n');
@@ -19,16 +19,16 @@ async function main() {
   console.log('Signing configured:', isBlockchainSigningConfigured());
   console.log('Wallet mnemonic:', isPlatformWalletConfigured() ? 'ok' : 'missing');
   console.log('Oracle address (env):', isPlatformOracleConfigured() ? config.platformOracleAddress : 'missing');
-  console.log('Factory address:', isEscrowFactoryConfigured() ? config.escrowFactoryAddress : 'missing');
+  console.log('EscrowVault address:', isEscrowVaultConfigured() ? config.escrowVaultAddress : 'missing');
 
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const artifactPath = path.join(here, '..', 'dist', 'assets', 'EscrowFactory.compiled.json');
-  const repoArtifact = path.join(here, '..', '..', '..', 'packages', 'contracts', 'build', 'EscrowFactory.compiled.json');
-  console.log('DealEscrow artifact (dist):', existsSync(artifactPath) ? 'ok' : 'missing');
-  console.log('DealEscrow artifact (repo):', existsSync(repoArtifact) ? 'ok' : 'missing');
+  const artifactPath = path.join(here, '..', 'dist', 'assets', 'EscrowVault.compiled.json');
+  const repoArtifact = path.join(here, '..', '..', '..', 'packages', 'contracts', 'build', 'EscrowVault.compiled.json');
+  console.log('EscrowVault artifact (dist):', existsSync(artifactPath) ? 'ok' : 'missing');
+  console.log('EscrowVault artifact (repo):', existsSync(repoArtifact) ? 'ok' : 'missing');
 
   if (!isBlockchainSigningConfigured()) {
-    console.log('\nReal on-chain mode is OFF. Set MOCK_BLOCKCHAIN=false and fill wallet/factory env vars.');
+    console.log('\nReal on-chain mode is OFF. Set MOCK_BLOCKCHAIN=false and fill wallet/vault env vars.');
     process.exit(0);
   }
 
@@ -46,26 +46,14 @@ async function main() {
     console.warn('WARN: PLATFORM_TREASURY_ADDRESS env differs from W5 wallet (deploy uses W5)');
   }
 
-  const sampleAddress = computeDealEscrowAddress({
-    onChainDealId: dealIdToOnChain('sample-deal-id'),
-    customerAddress: derived,
-    executorAddress: derived,
-    oracleAddress: derived,
-    treasuryAddress: derived,
-    jettonMasterAddress: config.usdtJettonMaster,
-    escrowAmountNano: 1_000_000_000n,
-    depositPercent: 1,
-    deadlineUnix: Math.floor(Date.now() / 1000) + 86400,
-    gracePeriodSeconds: 7 * 86400,
-    currency: Currency.TON,
-    testnet: config.tonNetwork === 'testnet',
-  });
-  console.log('Sample DealEscrow address:', sampleAddress.toString({ testOnly: config.tonNetwork === 'testnet' }));
+  const vaultAddress = resolveEscrowVaultAddress();
+  console.log('EscrowVault active:', vaultAddress ? await isVaultContractActive(vaultAddress) : false);
+  console.log('Sample on-chain dealId:', dealIdToOnChain('sample-deal-id').toString());
   console.log('\nSmoke-test checklist:');
-  console.log('1. API build runs contracts:build and copies EscrowFactory.compiled.json to dist/assets');
+  console.log('1. API build runs contracts:build and copies EscrowVault.compiled.json to dist/assets');
   console.log('2. Fund operator wallet with testnet TON');
   console.log('3. Set MOCK_BLOCKCHAIN=false');
-  console.log('4. Create deal with both wallets connected → expect escrowContractAddress');
+  console.log('4. Create deal with both wallets connected → expect escrowContractAddress = ESCROW_VAULT_ADDRESS');
   console.log('5. TMA: Lock escrow → TonConnect → confirm → awaiting_executor');
   console.log('\nOK — ready for testnet smoke deploy.');
 }

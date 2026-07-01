@@ -4,7 +4,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Section, Spinner, Textarea } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
+import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
+import { DealSettlementActions } from '../../components/DealSettlementActions';
+import { DealSettlementTimers } from '../../components/DealSettlementTimers';
 import { DealSummary } from '../../components/DealSummary';
 import { DealTimeline } from '../../components/DealTimeline';
 import { DealInvitePanel } from '../../components/DealInvitePanel';
@@ -19,6 +22,7 @@ import {
   isExecutor,
   isInvitee,
 } from '../../lib/dealRoutes';
+import { buildSettlementProps } from '../../lib/dealSettlement';
 
 function toDateTimeLocalValue(value: string): string {
   const date = new Date(value);
@@ -164,6 +168,8 @@ export function DealHubPage() {
   const customer = isCustomer(deal, user?.id);
   const executor = isExecutor(deal, user?.id);
   const invitee = isInvitee(deal, user);
+  const settlementRole = customer ? 'customer' : executor || invitee ? 'executor' : null;
+  const settlementProps = settlementRole ? buildSettlementProps(deal, settlementRole) : null;
 
   return (
     <div className="app-shell">
@@ -173,6 +179,32 @@ export function DealHubPage() {
 
       <DealSummary deal={deal} />
       <DealTimeline deal={deal} userId={user?.id} />
+      {settlementProps && settlementRole && (
+        <>
+          <DealSettlementTimers {...settlementProps} />
+          <Section header="If you do nothing">
+            <div className="section-body">
+              <DealConsequenceBanner {...settlementProps} />
+            </div>
+          </Section>
+          <DealSettlementActions
+            deal={deal}
+            role={settlementRole}
+            loading={actionLoading}
+            onChainActionComplete={refetch}
+            onOpenDispute={() =>
+              void runAction(async () => {
+                if (!token || !id) return;
+                await api.openDispute(token, id, {
+                  sliderPercent: customer ? 40 : 80,
+                  reason: 'Opened from settlement actions',
+                });
+                navigate(`/deals/${id}/dispute`);
+              })
+            }
+          />
+        </>
+      )}
       <DealActionCells deal={deal} userId={user?.id} />
 
       {(error || actionError) && <p className="error-text">{error ?? actionError}</p>}
@@ -332,9 +364,9 @@ export function DealHubPage() {
                 const remaining = graceDaysRemaining(deal);
                 const daysLabel = deal.gracePeriodDays;
                 if (remaining !== null && remaining > 0) {
-                  return `${remaining} day${remaining === 1 ? '' : 's'} left in the ${daysLabel}-day grace window to accept the result or open a dispute. After that, escrow auto-releases to the executor.`;
+                  return `${remaining} day${remaining === 1 ? '' : 's'} left in the ${daysLabel}-day grace window to accept the result, request the remainder, or open a dispute. After the settlement deadline, the executor can Claim payment if no remainder request or dispute blocks it.`;
                 }
-                return `You have ${daysLabel} days after the deadline to accept the result or open a dispute. After that, escrow auto-releases to the executor.`;
+                return `You have ${daysLabel} days after the deadline to accept the result, request the remainder, or open a dispute. After the settlement deadline, the executor can Claim payment if no remainder request or dispute blocks it.`;
               })()}
             </p>
             {deal.resultNote && (

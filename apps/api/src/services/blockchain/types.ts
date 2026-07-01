@@ -18,6 +18,8 @@ export interface DeployEscrowParams {
 }
 
 export interface EscrowDealRef {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }
 
@@ -27,10 +29,11 @@ export interface EscrowBackend {
   verifyCustomerDeposit(deal: EscrowDealRef): Promise<boolean>;
   verifyExecutorDeposit(deal: EscrowDealRef): Promise<boolean>;
   verifyReleaseComplete(deal: EscrowDealRef): Promise<boolean>;
-  releasePartial(deal: EscrowDealRef, executorAmountNano: bigint): Promise<EscrowTxRef | null>;
-  triggerAutoRelease(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
+  verifyPartialPayment?(deal: EscrowDealRef, paidAtLeast: bigint): Promise<boolean>;
   resolveDispute(deal: EscrowDealRef, refundPercent: number): Promise<EscrowTxRef | null>;
   cancelDeal(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
+  markDelivered?(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
+  setDisputed?(deal: EscrowDealRef): Promise<EscrowTxRef | null>;
 }
 
 export function isOnChainEscrowAddress(address: string | null | undefined): boolean {

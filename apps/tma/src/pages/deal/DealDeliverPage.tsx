@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button, Input, Placeholder, Section, Spinner, Textarea } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
+import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
+import { DealSettlementActions } from '../../components/DealSettlementActions';
+import { DealSettlementTimers } from '../../components/DealSettlementTimers';
 import { DealSummary } from '../../components/DealSummary';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
 import { canAccessDeliver } from '../../lib/dealRoutes';
+import { buildSettlementProps } from '../../lib/dealSettlement';
 
 export function DealDeliverPage() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +45,8 @@ export function DealDeliverPage() {
     return <Navigate to={hubPath} replace />;
   }
 
+  const settlementProps = buildSettlementProps(deal, 'executor');
+
   const submitResult = async () => {
     if (!token || !id) return;
     setActionLoading(true);
@@ -59,6 +65,40 @@ export function DealDeliverPage() {
     <div className="app-shell">
       <h1 className="page-title">Deliver result</h1>
       <DealSummary deal={deal} />
+      <DealSettlementTimers {...settlementProps} />
+
+      <Section header="Executor settlement">
+        <div className="section-body">
+          <DealConsequenceBanner {...settlementProps} />
+        </div>
+      </Section>
+
+      <DealSettlementActions
+        deal={deal}
+        role="executor"
+        loading={actionLoading}
+        onChainActionComplete={refetch}
+        onOpenDispute={
+          token && id
+            ? () =>
+                void (async () => {
+                  if (!token || !id) return;
+                  setActionLoading(true);
+                  setActionError(null);
+                  try {
+                    await api.openDispute(token, id, {
+                      sliderPercent: 80,
+                      reason: 'Opened from executor settlement',
+                    });
+                  } catch (e) {
+                    setActionError(e instanceof Error ? e.message : 'Action failed');
+                  } finally {
+                    setActionLoading(false);
+                  }
+                })()
+            : undefined
+        }
+      />
 
       <Section header="Result">
         <div className="form-stack">

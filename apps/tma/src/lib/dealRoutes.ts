@@ -1,4 +1,5 @@
 import { DealStatus, isChatAvailable, type DealDto } from '@dontrust/shared';
+import { getDeadlineState, getSettlementDeadline } from './dealSettlement';
 
 export { CHAT_STATUSES } from '@dontrust/shared';
 
@@ -43,7 +44,7 @@ export function canAccessDeliver(deal: DealDto, userId: string | undefined): boo
 }
 
 export function canAccessAcceptance(deal: DealDto, userId: string | undefined): boolean {
-  if (deal.status === DealStatus.AWAITING_ACCEPTANCE) {
+  if (deal.status === DealStatus.AWAITING_ACCEPTANCE || deal.status === DealStatus.DISPUTED) {
     return isCustomer(deal, userId);
   }
   if (deal.status === DealStatus.GRACE_PERIOD) {
@@ -68,12 +69,16 @@ export function canOpenDispute(deal: DealDto): boolean {
 }
 
 export function graceDaysRemaining(deal: DealDto): number | null {
-  if (!deal.graceStartedAt) return null;
-  const graceMs = deal.gracePeriodDays * 86400000;
-  const endsAt = new Date(deal.graceStartedAt).getTime() + graceMs;
-  const remainingMs = endsAt - Date.now();
-  if (remainingMs <= 0) return 0;
-  return Math.ceil(remainingMs / 86400000);
+  const settlementDeadline = getSettlementDeadline(
+    deal.deadline,
+    deal.gracePeriodDays,
+    deal.onChainDeadline,
+    deal.settlementDeadlineAt,
+  );
+  const state = getDeadlineState(settlementDeadline, Date.now());
+  if (state.overdue) return 0;
+  if (!settlementDeadline) return null;
+  return Math.ceil((settlementDeadline.getTime() - Date.now()) / 86400000);
 }
 
 export function isTerminalStatus(deal: DealDto): boolean {

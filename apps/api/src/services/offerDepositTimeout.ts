@@ -10,6 +10,8 @@ function closedAtNow() {
 }
 
 async function customerEscrowLockedOnChain(deal: {
+  id: string;
+  onChainDealId: string | null;
   escrowContractAddress: string | null;
 }): Promise<boolean> {
   if (!usesOnChainEscrow(deal)) return false;

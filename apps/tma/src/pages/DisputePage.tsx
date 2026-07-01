@@ -9,7 +9,7 @@ import { useTelegramBackButton } from '../hooks/useTelegramBackButton';
 
 export function DisputePage() {
   const { id } = useParams<{ id: string }>();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const navigate = useNavigate();
   const hubPath = `/deals/${id}`;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -146,6 +146,11 @@ export function DisputePage() {
       <Section header={deal.title}>
         <p>Slider position: {dispute.sliderPercent}%</p>
         {dispute.reason && <p>Reason: {dispute.reason}</p>}
+        {deal.customerId === user?.id && deal.vaultBalanceNano !== '0' && (
+          <Button stretched mode="bezeled" onClick={() => navigate(`/deals/${deal.id}/acceptance`)}>
+            Release payment and close dispute
+          </Button>
+        )}
       </Section>
 
       <Section header="Evidence">

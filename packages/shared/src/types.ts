@@ -65,6 +65,8 @@ export interface DealDto {
   gracePeriodDays: number;
   graceStartedAt: string | null;
   escrowContractAddress: string | null;
+  /** Vault deal id used on-chain (uint64 decimal string). */
+  onChainDealId?: string | null;
   /** True when escrow contract is active on chain (on-chain mode only). */
   escrowOnChainReady?: boolean;
   executorUsername: string;
@@ -86,6 +88,14 @@ export interface DealDto {
   inviteLink?: string | null;
   /** Bot /start link for executor who has not started the bot yet */
   botStartLink?: string | null;
+  /** max(backendDeadline, onChainDeadline) + grace — settlement window end */
+  settlementDeadlineAt?: string | null;
+  /** On-chain work deadline from EscrowVault (after ExtendDeadline) */
+  onChainDeadline?: string | null;
+  /** Customer requested to hold remainder; blocks ClaimRemaining on-chain */
+  remainderRequested?: boolean;
+  /** Remaining escrow in chain units (nanoTON or jetton base units) */
+  vaultBalanceNano?: string | null;
 }
 
 export interface MessageDto {

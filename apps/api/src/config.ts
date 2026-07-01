@@ -56,7 +56,7 @@ export const config = {
   platformWalletMnemonic: process.env.PLATFORM_WALLET_MNEMONIC ?? '',
   platformTreasuryAddress: process.env.PLATFORM_TREASURY_ADDRESS ?? '',
   platformOracleAddress: process.env.PLATFORM_ORACLE_ADDRESS ?? '',
-  escrowFactoryAddress: process.env.ESCROW_FACTORY_ADDRESS ?? '',
+  escrowVaultAddress: (process.env.ESCROW_VAULT_ADDRESS ?? '').trim(),
   toncenterApiKey: process.env.TONCENTER_API_KEY ?? '',
   usdtJettonMaster:
     process.env.USDT_JETTON_MASTER ??
@@ -111,8 +111,8 @@ export function isPlatformOracleConfigured(): boolean {
   return Boolean(config.platformOracleAddress.trim());
 }
 
-export function isEscrowFactoryConfigured(): boolean {
-  return Boolean(config.escrowFactoryAddress.trim());
+export function isEscrowVaultConfigured(): boolean {
+  return Boolean(config.escrowVaultAddress.trim());
 }
 
 export function isBlockchainSigningConfigured(): boolean {
@@ -120,6 +120,6 @@ export function isBlockchainSigningConfigured(): boolean {
     !config.mockBlockchain &&
     isPlatformWalletConfigured() &&
     isPlatformOracleConfigured() &&
-    isEscrowFactoryConfigured()
+    isEscrowVaultConfigured()
   );
 }

@@ -9,7 +9,10 @@
     "test": "npm run build && jest --verbose",
     "deploy:testnet": "npm run build && blueprint run deployEscrowFactory --testnet",
     "deploy:testnet:render": "npm run build && ts-node scripts/deployFactoryStandalone.ts --from-render",
-    "deploy:mainnet": "npm run build && blueprint run deployEscrowFactory --mainnet"
+    "deploy:mainnet": "npm run build && blueprint run deployEscrowFactory --mainnet",
+    "deploy:vault:testnet": "npm run build && blueprint run deployEscrowVault --testnet",
+    "deploy:vault:testnet:render": "npm run build && ts-node scripts/deployVaultStandalone.ts --from-render",
+    "deploy:vault:mainnet": "npm run build && blueprint run deployEscrowVault --mainnet"
   },
     "dependencies": {
         "@ton/core": "~0"

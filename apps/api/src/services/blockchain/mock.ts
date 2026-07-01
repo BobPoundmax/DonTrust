@@ -23,12 +23,8 @@ export class MockEscrowBackend implements EscrowBackend {
     return true;
   }
 
-  async releasePartial(): Promise<EscrowTxRef | null> {
-    return null;
-  }
-
-  async triggerAutoRelease(): Promise<EscrowTxRef | null> {
-    return null;
+  async verifyPartialPayment(): Promise<boolean> {
+    return true;
   }
 
   async resolveDispute(): Promise<EscrowTxRef | null> {
