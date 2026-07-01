@@ -6,7 +6,7 @@ export function startGraceCron() {
   const tick = async () => {
     try {
       const result = await processGracePeriodTransitions();
-      if (result.graceStarted > 0 || result.autoReleased > 0) {
+      if (result.graceStarted > 0) {
         console.log('[grace-cron]', result);
       }
     } catch (err) {

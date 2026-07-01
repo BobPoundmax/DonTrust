@@ -87,20 +87,22 @@
 - **Дедлайн обязателен** при создании сделки (поле в форме)
 - AI-модератор напоминает за 1 день до дедлайна, если результат не загружен
 - Дедлайн можно **перенести** по договорённости в чате (фиксация ботом → обновление в backend)
-- **Grace period:** **7 дней после дедлайна** — заказчик должен **оплатить (приёмка)** или **открыть спор**
-- Если заказчик **молчит** 7 дней после дедлайна → **auto-release**: полная сумма **escrow → исполнителю** (залог платформы — как обычно)
-- Если заказчик **открывает спор** в течение этих 7 дней → обычный dispute flow (auto-release не срабатывает)
+- **Grace period:** **7 дней после дедлайна** (default; admin-configurable) — заказчик должен **оплатить (приёмка)** или **открыть спор**
+- **v3.1 (ADR-0018):** **нет oracle auto-release** timer-транзакций. После grace без спора исполнитель сам вызывает `ClaimRemaining` on-chain, если заказчик не выставил `RequestRemainder`; заказчик может `RequestRemainder`, чтобы задержать claim до явного решения (оплата/спор)
+- Если заказчик **открывает спор** в течение grace period → обычный dispute flow
 
 ```mermaid
 flowchart TD
-    Deadline[DeadlinePassed] --> Grace[GracePeriod_7days]
+    Deadline[DeadlinePassed] --> Grace[GracePeriod]
     Grace --> CustomerAction{CustomerAction?}
     CustomerAction -->|Pay or partial accept| Release[ReleasePerAcceptance]
     CustomerAction -->|Open dispute| Dispute[DisputeFlow]
-    CustomerAction -->|Silence| AutoRelease[AutoReleaseToExecutor]
+    CustomerAction -->|RequestRemainder| Blocked[BlocksClaim_untilResolved]
+    CustomerAction -->|Silence, no request| Claim[ExecutorClaimsRemaining]
     Release --> Done[DealClosed]
     Dispute --> Done
-    AutoRelease --> Done
+    Claim --> Done
+    Blocked --> CustomerAction
 ```
 
 ### Inviting the executor
@@ -509,7 +511,7 @@ flowchart LR
 - UI: нативная Telegram UI-библиотека + **кастомная палитра Don Trust**
 - **Создать offer:** форма (**обязательный дедлайн**), @username; блокировка escrow после договорённости
 - **Offer до escrow:** ранний TMA-only чат, редактирование условий заказчиком, отмена без refund
-- **Auto-release:** 7 дней после дедлайна без действий заказчика → escrow исполнителю
+- **Settlement (ADR-0018):** после grace period исполнитель может **Claim** остаток escrow on-chain, если заказчик не выставил `RequestRemainder`; **без oracle auto-release транзакций**
 - **Приглашение:** in-app для известных пользователей; **deeplink** для новых (до Start)
 - **Принять сделку:** список приглашений, просмотр ТЗ, блокировка залога исполнителя (N%)
 - **Dashboard:** список **открытых сделок**
@@ -698,7 +700,7 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Dispute:** mock AI (2s delay, unanimous stub)
 - **Alternatives considered:** NestJS; Python FastAPI; fake wallet address input без TON Connect
 
-### ADR-0007 — Mandatory deadline and auto-release
+### ADR-0007 — Mandatory deadline and auto-release *(auto-release superseded by ADR-0018)*
 
 - **Date:** 2026-06-20
 - **Context:** Нужен дедлайн для AI-напоминаний; защита исполнителя от «молчащего» заказчика после сдачи работы.
@@ -706,8 +708,8 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
   - **Дедлайн обязателен** при создании сделки
   - Перенос дедлайна — по договорённости в чате, фиксация ботом
   - **7 дней после дедлайна** (grace period): заказчик **оплачивает** или **открывает спор**
-  - **Молчание** → **auto-release** полного escrow исполнителю; залог платформе — как обычно
-  - **Спор в grace period** → обычный dispute flow, auto-release отменяется
+  - ~~Молчание → auto-release полного escrow исполнителю~~ — **удалено ADR-0018**, заменено на исполнитель-инициированный `ClaimRemaining`
+  - **Спор в grace period** → обычный dispute flow, claim недоступен пока открыт спор
 - **Alternatives considered:** Бессрочное ожидание приёмки; auto-release сразу в день дедлайна; auto-release без права спора
 
 ### ADR-0010 — TMA deal hub + sub-routes
@@ -821,6 +823,20 @@ _Architecture Decision Records (ADR). Format: date, context, decision, alternati
 - **On-chain vs off-chain:** deadline/grace/amounts/addresses — on-chain (ADR-0015); offer 24h window и chat — off-chain
 - **Alternatives considered:** MainButton для deposit; chat only after both deposits (ADR-0008)
 
+### ADR-0018 — EscrowVault v3.1 settlement model
+
+- **Date:** 2026-07-01
+- **Context:** Per-deal `DealEscrow` (ADR-0015) needs an oracle-signed cron transaction (`TriggerAutoRelease`) to close a deal when the customer goes silent after grace period — extra gas, extra trust in the oracle key, and no story for partial settlement without a full dispute. Test deals accumulated on testnet against the old contract have no realistic migration path.
+- **Decision:**
+  - Replace the per-deal `EscrowFactory` + `DealEscrow` pattern with a single **`EscrowVault`** contract holding a `dealId → Deal` dict; supports **TON and USDT Jetton** in the same vault
+  - Settlement messages: `PayPartial` (customer, repeatable, capped by balance), `Release` (customer, full balance, **allowed even if disputed** — peaceful close), `RequestRemainder` (customer, only after deliver/`resultNote`, blocks `ClaimRemaining`), `CancelRemainderRequest` (customer, reverses the request), `ClaimRemaining` (executor, only after `deadline + grace` and `!remainderRequested`), `DeclineRemaining` (executor, refunds remaining balance to customer), `Resolve` (oracle, dispute only)
+  - **No oracle auto-release/auto-refund cron transactions** — `TriggerAutoRelease` (ADR-0007, ADR-0015) is removed; after grace period, settlement is a direct on-chain action by customer (`Release`/`RequestRemainder`) or executor (`ClaimRemaining`/`DeclineRemaining`); backend only sends push reminders
+  - `PayPartial` minimum chunk: `max(1% of amount, 0.01 TON dust)`; balance reaching 0 auto-closes the deal on-chain
+  - Settlement deadline = `max(backendDeadline, onChainDeadline) + grace`; API re-reads on-chain deadline after `ExtendDeadline`
+  - Release confirmed on-chain while `disputed` → backend closes the dispute off-chain
+  - **No migration** for existing per-deal `DealEscrow` deals — all test deals purged from DB/chat/archive without on-chain fund recovery; old per-deal contracts are abandoned on testnet
+- **Alternatives considered:** Keep oracle auto-release with a manual admin override; migrate old `DealEscrow` deals into the new vault; keep per-deal factory but drop only the oracle timer call
+
 ---
 
 ## Open questions
@@ -832,11 +848,11 @@ _Unresolved items for future sessions._
 3. Критерии «слишком сложное дело» для AI — **частично:** arbiter JSON `tooComplex` + spread > tolerance (ADR-0014)
 4. MVP timeline и первый тип сделки (услуга vs товар)
 5. Юридическая модель (disclaimer, jurisdiction)
-6. ~~On-chain логика partial release, auto-release и распределения залога~~ — **ADR-0015**
+6. ~~On-chain логика partial release, auto-release и распределения залога~~ — **ADR-0015**, oracle auto-release убран **ADR-0018**
 7. Срок апелляции после решения AI (лимит по времени?)
 8. ~~Отмена сделки: кто и на каком этапе может отменить~~ — customer до Active; до escrow без refund, после escrow refund заказчику (ADR-0015, ADR-0016)
 9. Срок жизни invite/deeplink ссылок (формат зафиксирован: `startapp=deal_{id}`, `start=inv_{dealId}`)
-10. ~~Минимальный % при partial pay~~ — **min 1%** executor (ADR-0015)
+10. ~~Минимальный % при partial pay~~ — **min 1%** executor (ADR-0015), **max(1%, 0.01 TON dust)** в EscrowVault (ADR-0018)
 
 ---
 
@@ -870,3 +886,4 @@ _Unresolved items for future sessions._
 | 2026-06-27 | Fix per-deal escrow deploy on Render: contracts:build in API CI, copy EscrowFactory.compiled.json to dist/assets; explicit deploy errors; W5-derived oracle/treasury for address compute |
 | 2026-06-28 | Pre-deposit offer negotiation: early TMA-only chat, editable offer terms, customer cancel/refund before active (ADR-0016) |
 | 2026-06-30 | Chat throughout deal + files from offer, 24h deposit window with purge, executor wallet validation, in-app-only deposit CTAs (ADR-0017) |
+| 2026-07-01 | EscrowVault v3.1: single vault contract, PayPartial/RequestRemainder/Claim/Decline settlement, no oracle auto-release/refund tx, no migration from old DealEscrow (ADR-0018); test deals purged from DB/chat/archive; oracle auto-release call removed from API grace-period cron |

@@ -24,7 +24,6 @@ import {
   cancelOnChainDeal,
   tryDeployDealEscrow,
   isEscrowOnChainReady,
-  triggerOnChainAutoRelease,
   usesOnChainEscrow,
   verifyCustomerDepositOnChain,
   verifyExecutorDepositOnChain,
@@ -50,7 +49,6 @@ import {
 } from './archive.js';
 import {
   notifyAiResolved,
-  notifyAutoRelease,
   notifyDealInvite,
   notifyDisputeAppealed,
   notifyDisputeOpened,
@@ -1379,6 +1377,13 @@ export async function getDispute(dealId: string, userId: string) {
   return toDisputeDto(dispute);
 }
 
+/**
+ * Starts the grace period once the deadline passes. EscrowVault v3.1 (ADR-0018)
+ * removed oracle auto-release/auto-refund cron transactions — settlement after
+ * grace is a direct on-chain action by customer (Release/RequestRemainder) or
+ * executor (ClaimRemaining/DeclineRemaining), wired up in a later phase. This
+ * cron only flips the status so the UI can show grace-period banners/timers.
+ */
 export async function processGracePeriodTransitions() {
   const now = new Date();
   const deals = await prisma.deal.findMany({
@@ -1402,54 +1407,7 @@ export async function processGracePeriodTransitions() {
     graceStarted += 1;
   }
 
-  const graceDeals = await prisma.deal.findMany({
-    where: {
-      status: DealStatus.GRACE_PERIOD,
-      graceStartedAt: { not: null },
-    },
-    include: { executor: true, customer: true, dispute: true },
-  });
-
-  let autoReleased = 0;
-  for (const deal of graceDeals) {
-    if (!deal.graceStartedAt) continue;
-    if (!deal.resultNote) continue;
-    if (deal.dispute) continue;
-    const graceMs = deal.gracePeriodDays * 86400000;
-    const graceEndsAt = deal.graceStartedAt.getTime() + graceMs;
-    if (graceEndsAt > now.getTime()) continue;
-    const wallet = deal.executor?.walletAddress ?? 'unknown';
-    let txHash = mockTxHash();
-    try {
-      const onChainTx = await triggerOnChainAutoRelease(deal);
-      if (onChainTx) txHash = onChainTx;
-    } catch {
-      continue;
-    }
-    await prisma.$transaction(async (tx) => {
-      await tx.mockTransaction.create({
-        data: {
-          dealId: deal.id,
-          type: 'auto_release',
-          mockTxHash: txHash,
-          walletAddress: wallet,
-          amount: deal.amount,
-        },
-      });
-      await tx.deal.update({
-        where: { id: deal.id },
-        data: {
-          status: DealStatus.COMPLETED,
-          agreedAmount: deal.amount,
-          ...closedAtNow(),
-        },
-      });
-    });
-    void notifyAutoRelease(deal).catch((err) => console.error('[notify] auto-release', err));
-    autoReleased += 1;
-  }
-
-  return { graceStarted, autoReleased };
+  return { graceStarted };
 }
 
 export async function listMockTransactions(dealId: string, userId: string) {

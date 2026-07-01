@@ -13,7 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "check:openrouter": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts",
     "check:openrouter:render": "npm run build -w @dontrust/shared && tsx src/scripts/check-openrouter.ts --from-render",
-    "check:blockchain": "npm run build -w @dontrust/shared && tsx src/scripts/check-blockchain.ts"
+    "check:blockchain": "npm run build -w @dontrust/shared && tsx src/scripts/check-blockchain.ts",
+    "purge:test-deals": "tsx src/scripts/purge-test-deals.ts"
   },
   "dependencies": {
     "@dontrust/shared": "*",

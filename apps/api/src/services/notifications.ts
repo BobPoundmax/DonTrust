@@ -113,15 +113,9 @@ export async function notifyGraceReminder(
 ): Promise<void> {
   if (!deal.customer?.telegramId) return;
   const text =
-    `⏳ Grace period: до auto-release по сделке «${deal.title}» осталось ${daysLeft} ${daysLeft === 1 ? 'день' : 'дня'}.\n\n` +
+    `⏳ Grace period по сделке «${deal.title}» заканчивается через ${daysLeft} ${daysLeft === 1 ? 'день' : 'дня'}.\n\n` +
     `Примите работу или откройте спор в приложении.`;
   await notifyParticipant(deal.customer, text, deal.id);
-}
-
-export async function notifyAutoRelease(deal: DealWithParties): Promise<void> {
-  const text =
-    `✅ Auto-release: escrow по сделке «${deal.title}» переведён исполнителю (grace period истёк).`;
-  await notifyBothParties(deal, text);
 }
 
 export async function notifyDisputeOpened(deal: DealWithParties): Promise<void> {
