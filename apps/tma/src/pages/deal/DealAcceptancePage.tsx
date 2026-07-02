@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { Button, Input, Placeholder, Section } from '@telegram-apps/telegram-ui';
-import { ApiError, api } from '../../api/client';
+import { api } from '../../api/client';
 import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
 import { DealSettlementActions } from '../../components/DealSettlementActions';
@@ -37,30 +37,10 @@ import {
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 import { normalizeWalletAddress } from '../../lib/walletAddress';
+import { retryVaultConfirmation } from '../../lib/vaultConfirmation';
 
-const POLL_ATTEMPTS = 20;
-const POLL_INTERVAL_MS = 3_000;
 const TON_MIN_PARTIAL_NANO = 10_000_000n;
 const JETTON_MIN_PARTIAL_UNITS = 10_000n;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-async function retryApiConfirmation(fn: () => Promise<unknown>) {
-  for (let i = 0; i < POLL_ATTEMPTS; i += 1) {
-    try {
-      await fn();
-      return;
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 408) {
-        throw e;
-      }
-      await sleep(POLL_INTERVAL_MS);
-    }
-  }
-  throw new Error('Vault confirmation is still pending. Refresh the deal in a moment.');
-}
 
 function confirmVaultAction(params: { title: string; message: string }): Promise<boolean> {
   const showPopup = window.Telegram?.WebApp?.showPopup;
@@ -201,7 +181,7 @@ function CustomerAcceptanceActions({
         payload: vaultReleasePayloadBase64(onChainDealId),
       });
       if (!sent) return;
-      await retryApiConfirmation(() => api.acceptance(token, dealId, { type: 'full' }));
+      await retryVaultConfirmation(() => api.acceptance(token, dealId, { type: 'full' }));
       return;
     }
     await api.acceptance(token, dealId, { type: 'full' });
@@ -217,7 +197,7 @@ function CustomerAcceptanceActions({
         payload: vaultPayPartialPayloadBase64(onChainDealId, amount),
       });
       if (!sent) return;
-      await retryApiConfirmation(() =>
+      await retryVaultConfirmation(() =>
         api.acceptance(token, dealId, {
           type: 'partial',
           amount: partialAmount,

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { Button, Placeholder, Section } from '@telegram-apps/telegram-ui';
-import { ApiError, api } from '../../api/client';
+import { api } from '../../api/client';
 import { DealSummary } from '../../components/DealSummary';
 import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { PageLoader } from '../../components/PageLoader';
@@ -30,30 +30,11 @@ import {
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 import { formatWalletAddressShort, normalizeWalletAddress } from '../../lib/walletAddress';
+import { formatVaultConfirmationError, retryVaultConfirmation } from '../../lib/vaultConfirmation';
 import { useResolvedWalletAddress } from '../../hooks/useWalletSessionSync';
 
 const TELEGRAM_POPUP_MESSAGE_MAX = 256;
 const TELEGRAM_POPUP_TITLE_MAX = 64;
-const POLL_ATTEMPTS = 20;
-const POLL_INTERVAL_MS = 3_000;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-async function retryDepositConfirmation<T>(fn: () => Promise<T>): Promise<T> {
-  for (let i = 0; i < POLL_ATTEMPTS; i += 1) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 408) {
-        throw e;
-      }
-      await sleep(POLL_INTERVAL_MS);
-    }
-  }
-  throw new Error('Vault confirmation is still pending. Refresh the deal in a moment.');
-}
 
 function confirmTonLock(params: {
   title: string;
@@ -201,7 +182,7 @@ export function DealDepositPage() {
             ]),
           );
           setActionStatus('Transaction sent. Waiting for the Vault to confirm escrow funding...');
-          const d = await retryDepositConfirmation(() =>
+          const d = await retryVaultConfirmation(() =>
             api.confirmCustomerDeposit(token, id, { txHash: result.boc }),
           );
           setDeal(d);
@@ -227,7 +208,7 @@ export function DealDepositPage() {
             ]),
           );
           setActionStatus('Transaction sent. Waiting for the Vault to confirm the platform fee...');
-          const d = await retryDepositConfirmation(() =>
+          const d = await retryVaultConfirmation(() =>
             api.confirmExecutorDeposit(token, id, { txHash: result.boc }),
           );
           setDeal(d);
@@ -281,10 +262,10 @@ export function DealDepositPage() {
           ]),
         );
         const d = isEscrow
-          ? await retryDepositConfirmation(() =>
+          ? await retryVaultConfirmation(() =>
               api.confirmCustomerDeposit(token, id, { txHash: result.boc }),
             )
-          : await retryDepositConfirmation(() =>
+          : await retryVaultConfirmation(() =>
               api.confirmExecutorDeposit(token, id, { txHash: result.boc }),
             );
         setActionStatus(
@@ -296,7 +277,8 @@ export function DealDepositPage() {
       }
       await refetch();
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Deposit failed';
+      setActionStatus(null);
+      const message = formatVaultConfirmationError(e);
       if (message.toLowerCase().includes('wrong network')) {
         setActionError(walletNetworkMismatchMessage());
       } else {

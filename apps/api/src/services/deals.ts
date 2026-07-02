@@ -16,6 +16,7 @@ import { Prisma, type User } from '@prisma/client';
 import { HTTPException } from 'hono/http-exception';
 import { Decimal } from '@prisma/client/runtime/library';
 import { config, isOpenRouterConfigured } from '../config.js';
+import { runBlockchainRead } from '../lib/blockchainErrors.js';
 import { prisma } from '../db.js';
 import { executeDisputeRelease } from './admin.js';
 import { getPlatformDepositPercent, getPlatformGracePeriodDays } from './platform.js';
@@ -429,6 +430,16 @@ function requireWallet(user: User) {
   return user.walletAddress;
 }
 
+async function verifyOnChainOrThrow(
+  verify: () => Promise<boolean>,
+  pendingMessage: string,
+): Promise<void> {
+  const verified = await runBlockchainRead(verify);
+  if (!verified) {
+    throw new HTTPException(408, { message: pendingMessage });
+  }
+}
+
 async function recordMockTx(
   dealId: string,
   type: string,
@@ -532,10 +543,10 @@ export async function confirmCustomerDeposit(
     });
   }
 
-  const verified = await verifyCustomerDepositOnChain(escrowDeal);
-  if (!verified) {
-    throw new HTTPException(408, { message: 'On-chain deposit not confirmed yet' });
-  }
+  await verifyOnChainOrThrow(
+    () => verifyCustomerDepositOnChain(escrowDeal),
+    'Vault has not recorded your escrow yet. This usually takes under a minute on testnet.',
+  );
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = requireWallet(user);
@@ -553,7 +564,7 @@ export async function confirmCustomerDeposit(
     console.error('[notify] invite after deposit', err),
   );
 
-  return enrichDealDto(updated);
+  return runBlockchainRead(() => enrichDealDto(updated));
 }
 
 export async function confirmExecutorDeposit(
@@ -579,7 +590,9 @@ export async function confirmExecutorDeposit(
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const wallet = requireWallet(user);
-  const vaultDeal = deal.escrowContractAddress ? await fetchVaultDealForDeal(deal) : null;
+  const vaultDeal = deal.escrowContractAddress
+    ? await runBlockchainRead(() => fetchVaultDealForDeal(deal))
+    : null;
   const onChainExecutor = vaultDeal?.executorAddress ?? null;
   if (onChainExecutor && !tonAddressesEqual(onChainExecutor, wallet)) {
     throw new HTTPException(400, {
@@ -587,14 +600,12 @@ export async function confirmExecutorDeposit(
     });
   }
 
-  const verified = await verifyExecutorDepositOnChain(deal);
-  if (!verified) {
-    throw new HTTPException(408, {
-      message: onChainExecutor
-        ? `On-chain deposit not confirmed yet. Send from ${maskWalletAddress(onChainExecutor)}.`
-        : 'On-chain deposit not confirmed yet',
-    });
-  }
+  await verifyOnChainOrThrow(
+    () => verifyExecutorDepositOnChain(deal),
+    onChainExecutor
+      ? `Vault has not recorded the platform fee yet. Send from ${maskWalletAddress(onChainExecutor)} — this usually takes under a minute on testnet.`
+      : 'Vault has not recorded the platform fee yet. This usually takes under a minute on testnet.',
+  );
 
   const deposit = depositAmount(deal.amount, deal.depositPercent);
 
@@ -609,7 +620,7 @@ export async function confirmExecutorDeposit(
 
   void ensureArchiveTopic(updated.id).catch((err) => console.error('[archive]', err));
 
-  return enrichDealDto(updated);
+  return runBlockchainRead(() => enrichDealDto(updated));
 }
 
 export async function acceptDeal(dealId: string, userId: string) {
@@ -626,7 +637,7 @@ export async function acceptDeal(dealId: string, userId: string) {
 
   const wallet = requireWallet(user);
   if (!config.mockBlockchain && deal.escrowContractAddress) {
-    const vaultDeal = await fetchVaultDealForDeal(deal);
+    const vaultDeal = await runBlockchainRead(() => fetchVaultDealForDeal(deal));
     if (vaultDeal?.executorAddress) {
       const onChainExecutor = vaultDeal.executorAddress;
       if (!tonAddressesEqual(onChainExecutor, wallet)) {
@@ -649,7 +660,7 @@ export async function acceptDeal(dealId: string, userId: string) {
   await tryDeployDealEscrow(updated);
 
   const fresh = await reloadDealWithParticipants(updated.id);
-  return enrichDealDto(fresh);
+  return runBlockchainRead(() => enrichDealDto(fresh));
 }
 
 export async function mockExecutorDeposit(dealId: string, userId: string) {
@@ -1018,12 +1029,10 @@ export async function processAcceptance(
 
   if (body.type === 'full') {
     if (usesOnChainEscrow(deal)) {
-      const verified = await verifyReleaseCompleteOnChain(deal);
-      if (!verified) {
-        throw new HTTPException(408, {
-          message: 'On-chain release not confirmed yet — send Release from your wallet first',
-        });
-      }
+      await verifyOnChainOrThrow(
+        () => verifyReleaseCompleteOnChain(deal),
+        'Vault has not recorded the release yet — confirm Release in your wallet, then try again.',
+      );
     }
 
     const customer = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
@@ -1055,7 +1064,7 @@ export async function processAcceptance(
         include: { customer: true, executor: true },
       });
     });
-    return enrichDealDto(updated);
+    return runBlockchainRead(() => enrichDealDto(updated));
   }
 
   if (!body.amount) {
@@ -1071,13 +1080,11 @@ export async function processAcceptance(
 
   if (usesOnChainEscrow(deal)) {
     const partialUnits = amountToChainUnits(partial.toString(), deal.currency as Currency);
-    const verified = await verifyPartialPaymentOnChain(deal, partialUnits);
-    if (!verified) {
-      throw new HTTPException(408, {
-        message: 'On-chain partial payment not confirmed yet — send PayPartial from your wallet first',
-      });
-    }
-    const vaultDeal = await fetchVaultDealForDeal(deal);
+    await verifyOnChainOrThrow(
+      () => verifyPartialPaymentOnChain(deal, partialUnits),
+      'Vault has not recorded the partial payment yet — confirm PayPartial in your wallet, then try again.',
+    );
+    const vaultDeal = await runBlockchainRead(() => fetchVaultDealForDeal(deal));
     const completed = Boolean(vaultDeal && vaultDeal.balance === 0n);
     const executorWallet = deal.executor?.walletAddress ?? 'unknown';
     const updated = await prisma.$transaction(async (tx) => {
@@ -1100,7 +1107,7 @@ export async function processAcceptance(
         include: { customer: true, executor: true },
       });
     });
-    return enrichDealDto(updated);
+    return runBlockchainRead(() => enrichDealDto(updated));
   }
 
   const updated = await prisma.deal.update({

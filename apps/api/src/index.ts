@@ -35,7 +35,7 @@ app.onError((err, c) => {
     return c.json({ error: err.message }, err.status);
   }
   console.error(err);
-  return c.json({ error: 'Internal server error' }, 500);
+  return c.json({ error: 'Something went wrong. Try again in a moment.' }, 500);
 });
 
 void ensurePlatformConfig().catch((err) => {
