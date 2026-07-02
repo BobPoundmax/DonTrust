@@ -106,6 +106,24 @@ body {
   padding: 12px 16px 24px;
 }
 
+.page-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--tg-viewport-stable-height, 100vh) - 24px);
+}
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dontrust-bg) 72%, transparent);
+  pointer-events: all;
+}
+
 .page-title {
   font-size: 22px;
   font-weight: 700;

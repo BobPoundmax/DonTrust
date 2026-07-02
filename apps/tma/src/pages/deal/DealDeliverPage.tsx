@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { Button, Input, Placeholder, Section, Spinner, Textarea } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Section, Textarea } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
 import { DealSettlementActions } from '../../components/DealSettlementActions';
 import { DealSettlementTimers } from '../../components/DealSettlementTimers';
 import { DealSummary } from '../../components/DealSummary';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
+import { PageLoader } from '../../components/PageLoader';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
@@ -26,11 +28,7 @@ export function DealDeliverPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (loading) {
-    return (
-      <div className="app-shell">
-        <Spinner size="m" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!deal) {
@@ -118,6 +116,7 @@ export function DealDeliverPage() {
           </Button>
         </div>
       </Section>
+      <LoadingOverlay visible={actionLoading} />
     </div>
   );
 }

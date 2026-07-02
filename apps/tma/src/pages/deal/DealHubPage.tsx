@@ -1,7 +1,7 @@
 import { DealStatus } from '@dontrust/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Input, Placeholder, Section, Spinner, Textarea } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Section, Textarea } from '@telegram-apps/telegram-ui';
 import { api } from '../../api/client';
 import { DealActionCells } from '../../components/DealActionCells';
 import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
@@ -11,7 +11,9 @@ import { DealSettlementTimers } from '../../components/DealSettlementTimers';
 import { DealSummary } from '../../components/DealSummary';
 import { DealTimeline } from '../../components/DealTimeline';
 import { DealInvitePanel } from '../../components/DealInvitePanel';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { NavLinks } from '../../components/NavLinks';
+import { PageLoader } from '../../components/PageLoader';
 import { WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
@@ -157,10 +159,14 @@ export function DealHubPage() {
       setEditingOffer(false);
     });
 
-  if (loading || !deal) {
+  if (loading) {
+    return <PageLoader />;
+  }
+
+  if (!deal) {
     return (
       <div className="app-shell">
-        {loading ? <Spinner size="m" /> : <Placeholder header="Deal not found" />}
+        <Placeholder header="Deal not found" />
       </div>
     );
   }
@@ -251,6 +257,9 @@ export function DealHubPage() {
               </div>
             ) : (
               <>
+                <Button stretched onClick={() => navigate(`/deals/${id}/deposit`)}>
+                  Lock escrow
+                </Button>
                 <Button stretched onClick={startEditingOffer}>
                   Edit offer
                 </Button>
@@ -445,6 +454,7 @@ export function DealHubPage() {
           </div>
         </Section>
       )}
+      <LoadingOverlay visible={actionLoading} />
     </div>
   );
 }

@@ -2,13 +2,15 @@ import { Currency, DealStatus, type DealDto } from '@dontrust/shared';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
-import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Section } from '@telegram-apps/telegram-ui';
 import { ApiError, api } from '../../api/client';
 import { DealConsequenceBanner } from '../../components/DealConsequenceBanner';
 import { DealRenegotiationPanel } from '../../components/DealRenegotiationPanel';
 import { DealSettlementActions } from '../../components/DealSettlementActions';
 import { DealSettlementTimers } from '../../components/DealSettlementTimers';
 import { DealSummary } from '../../components/DealSummary';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
+import { PageLoader } from '../../components/PageLoader';
 import { useWalletConnected, WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
@@ -349,11 +351,7 @@ export function DealAcceptancePage() {
   const [actionStatus, setActionStatus] = useState<string | null>(null);
 
   if (loading) {
-    return (
-      <div className="app-shell">
-        <Spinner size="m" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!deal) {
@@ -483,6 +481,7 @@ export function DealAcceptancePage() {
           }
         />
       )}
+      <LoadingOverlay visible={actionLoading} />
     </div>
   );
 }

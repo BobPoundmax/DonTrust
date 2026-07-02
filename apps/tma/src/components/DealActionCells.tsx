@@ -25,19 +25,12 @@ export function DealActionCells({ deal, userId }: DealActionCellsProps) {
 
   const actions: { to: string; label: string; subtitle: string; secondary?: boolean }[] = [];
 
-  if (canAccessDeposit(deal, userId)) {
+  if (canAccessDeposit(deal, userId) && deal.status !== DealStatus.DRAFT) {
     actions.push({
       to: 'deposit',
-      label:
-        deal.status === DealStatus.DRAFT || deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
-          ? 'Lock escrow'
-          : 'Lock deposit',
+      label: deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT ? 'Lock escrow' : 'Lock deposit',
       subtitle:
-        deal.status === DealStatus.DRAFT
-          ? 'After you agree on terms'
-          : deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT
-            ? 'Customer escrow'
-            : 'Executor deposit',
+        deal.status === DealStatus.AWAITING_CUSTOMER_DEPOSIT ? 'Customer escrow' : 'Executor deposit',
     });
   }
   if (canAccessChat(deal) && !isRenegotiation) {

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Button, Input, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder, Section } from '@telegram-apps/telegram-ui';
 import { DisputeStatus, type DealDto, type DisputeDto, type DisputeEvidenceDto } from '@dontrust/shared';
 import { api } from '../api/client';
 import { DealIdLine } from '../components/DealIdLine';
+import { LoadingOverlay } from '../components/LoadingOverlay';
+import { PageLoader } from '../components/PageLoader';
 import { useAuth } from '../context/AuthContext';
 import { useTelegramBackButton } from '../hooks/useTelegramBackButton';
 
@@ -119,11 +121,7 @@ export function DisputePage() {
   };
 
   if (loading) {
-    return (
-      <div className="app-shell">
-        <Spinner size="m" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!deal) {
@@ -238,13 +236,13 @@ export function DisputePage() {
           ) : (
             <p>Gastón, Germán, and Clemón are reviewing your dispute…</p>
           )}
-          {resolving && <Spinner size="s" />}
           {error && <p className="error-text">{error}</p>}
           <Button stretched mode="bezeled" loading={appealing} onClick={() => void appeal()}>
             Escalate to admin
           </Button>
         </Section>
       )}
+      <LoadingOverlay visible={resolving || appealing} />
     </div>
   );
 }

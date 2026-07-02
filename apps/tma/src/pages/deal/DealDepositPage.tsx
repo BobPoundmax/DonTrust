@@ -2,9 +2,11 @@ import { Currency, DealStatus } from '@dontrust/shared';
 import { useCallback, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
-import { Button, Placeholder, Section, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Placeholder, Section } from '@telegram-apps/telegram-ui';
 import { ApiError, api } from '../../api/client';
 import { DealSummary } from '../../components/DealSummary';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
+import { PageLoader } from '../../components/PageLoader';
 import { useWalletConnected, WalletBar } from '../../components/WalletBar';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
@@ -302,11 +304,7 @@ export function DealDepositPage() {
   }, [deal, health, id, refetch, resolvedWalletAddress, setDeal, token, tonConnectUI, wallet?.account.chain]);
 
   if (loading) {
-    return (
-      <div className="app-shell">
-        <Spinner size="m" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!deal) {
@@ -380,6 +378,7 @@ export function DealDepositPage() {
           {isEscrow ? 'Lock escrow' : `Lock deposit (${deal.depositPercent}%)`}
         </Button>
       </Section>
+      <LoadingOverlay visible={actionLoading} />
     </div>
   );
 }

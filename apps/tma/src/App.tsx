@@ -16,7 +16,8 @@ import { DealHubPage } from './pages/deal/DealHubPage';
 import { DisputePage } from './pages/DisputePage';
 import { HistoryPage } from './pages/HistoryPage';
 import { InvitesPage } from './pages/InvitesPage';
-import { Placeholder, Spinner } from '@telegram-apps/telegram-ui';
+import { Placeholder } from '@telegram-apps/telegram-ui';
+import { PageLoader } from './components/PageLoader';
 import { tonConnectActionsConfiguration } from './lib/tonConnectConfig';
 
 const manifestUrl = `${window.location.origin}/tonconnect-manifest.json`;
@@ -77,11 +78,7 @@ function AppRoutes() {
   useHideTelegramMainButton();
 
   if (loading) {
-    return (
-      <div className="app-shell">
-        <Spinner size="l" />
-      </div>
-    );
+    return <PageLoader size="l" />;
   }
 
   if (error) {

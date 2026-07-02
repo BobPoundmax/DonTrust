@@ -4,6 +4,7 @@ import { Button, Input, Section, Select, Textarea } from '@telegram-apps/telegra
 import { Currency, type CreateDealRequest } from '@dontrust/shared';
 import { api } from '../api/client';
 import { NavLinks } from '../components/NavLinks';
+import { LoadingOverlay } from '../components/LoadingOverlay';
 import { useAuth } from '../context/AuthContext';
 
 export function CreateDealPage() {
@@ -96,6 +97,7 @@ export function CreateDealPage() {
           Create offer
         </Button>
       </div>
+      <LoadingOverlay visible={loading} />
     </div>
   );
 }

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { Button, Input, Placeholder, Spinner } from '@telegram-apps/telegram-ui';
+import { Button, Input, Placeholder } from '@telegram-apps/telegram-ui';
 import { type MessageDto } from '@dontrust/shared';
 import { api } from '../../api/client';
 import { DealIdLine } from '../../components/DealIdLine';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
+import { PageLoader } from '../../components/PageLoader';
 import { useAuth } from '../../context/AuthContext';
 import { useDeal } from '../../hooks/useDeal';
 import { useTelegramBackButton } from '../../hooks/useTelegramBackButton';
@@ -172,11 +174,7 @@ export function DealChatPage() {
   };
 
   if (loading) {
-    return (
-      <div className="app-shell chat-page">
-        <Spinner size="m" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!deal) {
@@ -310,6 +308,7 @@ export function DealChatPage() {
           <SendIcon />
         </button>
       </div>
+      <LoadingOverlay visible={actionLoading} />
     </div>
   );
 }
