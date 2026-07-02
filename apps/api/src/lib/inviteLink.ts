@@ -6,7 +6,7 @@ import {
 } from '@dontrust/shared';
 import type { Deal, User, Prisma } from '@prisma/client';
 import { areInviteLinksEnabled, config } from '../config.js';
-import { isEscrowOnChainReady } from '../services/blockchain/index.js';
+import { isEscrowOnChainReady, resolveExecutorWallet } from '../services/blockchain/index.js';
 import { fetchVaultDealForDeal } from '../services/blockchain/vaultState.js';
 import { syncDealFromVault } from '../services/blockchain/vaultSync.js';
 
@@ -76,12 +76,16 @@ export async function enrichDealDto(
   let dto = toDealDto(synced);
   dto = await applySettlementFields(dto, synced);
 
-  if (!config.mockBlockchain && dto.escrowContractAddress) {
-    dto.escrowOnChainReady = await isEscrowOnChainReady(dto.escrowContractAddress);
-    if (dto.escrowOnChainReady) {
-      const vaultDeal = await fetchVaultDealForDeal(synced);
-      dto.expectedExecutorWallet = vaultDeal?.executorAddress ?? synced.executor?.walletAddress ?? null;
+  if (!config.mockBlockchain) {
+    if (dto.escrowContractAddress) {
+      dto.escrowOnChainReady = await isEscrowOnChainReady(dto.escrowContractAddress);
     }
+    const vaultDeal =
+      dto.escrowContractAddress && dto.escrowOnChainReady
+        ? await fetchVaultDealForDeal(synced)
+        : null;
+    dto.expectedExecutorWallet =
+      vaultDeal?.executorAddress ?? (await resolveExecutorWallet(synced));
   }
 
   if (deal.status !== DealStatus.AWAITING_EXECUTOR) {

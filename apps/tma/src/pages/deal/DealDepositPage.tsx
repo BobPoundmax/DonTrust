@@ -172,7 +172,9 @@ export function DealDepositPage() {
         if (isEscrow) {
           const executorAddress = activeDeal.expectedExecutorWallet ?? activeDeal.executor?.walletAddress;
           if (!executorAddress) {
-            throw new Error('Executor wallet is required before opening the Vault deal');
+            throw new Error(
+              `Executor @${activeDeal.executorUsername} must open Don Trust and connect a wallet before you lock escrow.`,
+            );
           }
           const escrowNano = amountToNano(activeDeal.amount, Currency.TON);
           const totalNano = escrowNano + TON_ACTION_BUFFER_NANO;
@@ -240,7 +242,9 @@ export function DealDepositPage() {
           : depositPercentAmount(activeDeal.amount, activeDeal.depositPercent, Currency.USDT);
         const executorAddress = activeDeal.expectedExecutorWallet ?? activeDeal.executor?.walletAddress;
         if (isEscrow && !executorAddress) {
-          throw new Error('Executor wallet is required before opening the Vault deal');
+          throw new Error(
+            `Executor @${activeDeal.executorUsername} must open Don Trust and connect a wallet before you lock escrow.`,
+          );
         }
         const tx = isEscrow
           ? await buildVaultUsdtOpenDealTransaction({
@@ -325,8 +329,12 @@ export function DealDepositPage() {
   const vaultAddress = resolveEscrowVaultAddress(deal);
   const vaultAddressMissing = tonConnect && !vaultAddress;
   const connectedWallet = normalizeWalletAddress(resolvedWalletAddress);
+  const resolvedExecutorWallet = normalizeWalletAddress(
+    deal.expectedExecutorWallet ?? deal.executor?.walletAddress ?? null,
+  );
   const expectedExecutorWallet = normalizeWalletAddress(deal.expectedExecutorWallet ?? null);
   const expectedCustomerWallet = normalizeWalletAddress(deal.customer?.walletAddress ?? null);
+  const missingExecutorWallet = isEscrow && tonConnect && !resolvedExecutorWallet;
   const walletMismatch =
     isEscrow
       ? Boolean(expectedCustomerWallet && connectedWallet && connectedWallet !== expectedCustomerWallet)
@@ -361,6 +369,12 @@ export function DealDepositPage() {
         {vaultAddressMissing && (
           <p className="error-text">ESCROW_VAULT_ADDRESS is not configured for this network.</p>
         )}
+        {missingExecutorWallet && (
+          <p className="error-text">
+            Executor @{deal.executorUsername} must open Don Trust and connect a wallet before you
+            lock escrow. Your connected wallet is for the customer side only.
+          </p>
+        )}
         {walletMismatch && (
           <p className="error-text">
             Connected wallet does not match the escrow contract. Switch to{' '}
@@ -371,7 +385,13 @@ export function DealDepositPage() {
         {actionStatus && <p className="hint-text">{actionStatus}</p>}
         <Button
           stretched
-          disabled={!walletConnected || actionLoading || walletMismatch || vaultAddressMissing}
+          disabled={
+            !walletConnected ||
+            actionLoading ||
+            walletMismatch ||
+            vaultAddressMissing ||
+            missingExecutorWallet
+          }
           loading={actionLoading}
           onClick={() => void lockDeposit()}
         >

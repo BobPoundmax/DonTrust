@@ -36,9 +36,10 @@ export class TonEscrowBackend implements EscrowBackend {
 
   async deployEscrow(params: DeployEscrowParams): Promise<{ address: string; txRef: EscrowTxRef }> {
     const vaultAddress = this.requireVaultAddress();
+    // No on-chain tx here — OpenDeal is sent later by the customer via TonConnect.
     return {
       address: vaultAddress,
-      txRef: { txHash: `vault-register:${params.onChainDealId.toString()}`, onChain: true },
+      txRef: { txHash: `db-link:${params.onChainDealId.toString()}`, onChain: false },
     };
   }
 

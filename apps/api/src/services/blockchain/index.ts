@@ -41,7 +41,7 @@ export function deployEscrowFailureMessage(
       if (result.detail && isTonRateLimitError(new Error(result.detail))) {
         return 'TON API rate limit reached. Wait about a minute, then tap Retry escrow setup once.';
       }
-      return result.detail ?? 'Failed to register EscrowVault deal. Try again in a moment.';
+      return result.detail ?? 'Failed to prepare escrow metadata. Try again in a moment.';
     default:
       return 'EscrowVault is not configured yet.';
   }
@@ -81,7 +81,7 @@ function buildDeployParams(
   };
 }
 
-async function resolveExecutorWallet(
+export async function resolveExecutorWallet(
   deal: Deal & { executor: User | null },
 ): Promise<string | null> {
   if (deal.executor?.walletAddress) {
@@ -93,13 +93,13 @@ async function resolveExecutorWallet(
   return user?.walletAddress ?? null;
 }
 
-/** Registers deal against the singleton EscrowVault (no per-deal deploy). */
+/** Persists singleton EscrowVault address + onChainDealId in DB. No on-chain tx. */
 export async function tryDeployDealEscrow(
   deal: Deal & { customer: User; executor: User | null },
 ): Promise<DeployEscrowResult> {
   debugLog(
     'blockchain/index.ts:tryDeployDealEscrow',
-    'vault register attempt',
+    'escrow metadata link attempt',
     {
       dealId: deal.id,
       status: deal.status,
@@ -152,11 +152,11 @@ export async function tryDeployDealEscrow(
         onChainDealId: params.onChainDealId.toString(),
       },
     });
-    console.info('[blockchain] registered vault deal', deal.id, address, params.onChainDealId.toString());
+    console.info('[blockchain] linked escrow metadata', deal.id, address, params.onChainDealId.toString());
     return { ok: true, address };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    console.error('[blockchain] vault register failed', deal.id, err);
+    console.error('[blockchain] escrow metadata link failed', deal.id, err);
     return { ok: false, error: 'deploy_failed', detail };
   }
 }
