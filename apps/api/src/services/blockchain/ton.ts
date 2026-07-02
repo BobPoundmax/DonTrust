@@ -5,6 +5,7 @@ import {
   pollVaultDealState,
   resolveEscrowVaultAddress,
   resolveOnChainDealId,
+  VAULT_DEPOSIT_CONFIRM_POLL_MS,
   VAULT_STATUS_ACTIVE,
   VAULT_STATUS_CANCELLED,
   VAULT_STATUS_COMPLETED,
@@ -50,6 +51,7 @@ export class TonEscrowBackend implements EscrowBackend {
       vaultAddress,
       onChainDealId,
       (s) => s.status === VAULT_STATUS_OPEN && s.balance > 0n,
+      VAULT_DEPOSIT_CONFIRM_POLL_MS,
     );
     return Boolean(state);
   }
@@ -61,6 +63,7 @@ export class TonEscrowBackend implements EscrowBackend {
       vaultAddress,
       onChainDealId,
       (s) => s.feePaid && s.status === VAULT_STATUS_ACTIVE,
+      VAULT_DEPOSIT_CONFIRM_POLL_MS,
     );
     return Boolean(state);
   }

@@ -10,6 +10,9 @@ export const VAULT_STATUS_ACTIVE = 1;
 export const VAULT_STATUS_COMPLETED = 2;
 export const VAULT_STATUS_CANCELLED = 3;
 
+/** Per HTTP confirm request — TMA retries on 408/503. */
+export const VAULT_DEPOSIT_CONFIRM_POLL_MS = 12_000;
+
 export interface ParsedVaultDeal {
   customerAddress: string;
   executorAddress: string;
