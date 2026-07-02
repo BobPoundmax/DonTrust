@@ -52,3 +52,26 @@ export async function retryVaultConfirmation<T>(
     ),
   );
 }
+
+export async function pollVaultDealState<T>(
+  refetch: () => Promise<T | null>,
+  predicate: (value: T) => boolean,
+  options?: { recoveryHint?: string },
+): Promise<void> {
+  const recoveryHint =
+    options?.recoveryHint ??
+    'Refresh the deal — if your wallet shows the transfer, the Vault may already have it.';
+
+  for (let i = 0; i < VAULT_CONFIRM_POLL_ATTEMPTS; i += 1) {
+    const fresh = await refetch();
+    if (fresh && predicate(fresh)) return;
+    await sleep(VAULT_CONFIRM_POLL_INTERVAL_MS);
+  }
+
+  throw new Error(
+    formatVaultConfirmationError(
+      new Error('Vault confirmation is still pending.'),
+      recoveryHint,
+    ),
+  );
+}

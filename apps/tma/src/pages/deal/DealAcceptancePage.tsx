@@ -37,7 +37,7 @@ import {
 } from '../../lib/escrowMessages';
 import { buildSendTransactionRequest, isWalletOnExpectedNetwork, walletNetworkMismatchMessage } from '../../lib/tonConnectConfig';
 import { normalizeWalletAddress } from '../../lib/walletAddress';
-import { retryVaultConfirmation } from '../../lib/vaultConfirmation';
+import { pollVaultDealState, retryVaultConfirmation } from '../../lib/vaultConfirmation';
 
 const TON_MIN_PARTIAL_NANO = 10_000_000n;
 const JETTON_MIN_PARTIAL_UNITS = 10_000n;
@@ -99,15 +99,6 @@ function CustomerAcceptanceActions({
   const resolvedWalletAddress = useResolvedWalletAddress();
   const walletConnected = useWalletConnected();
   const tonConnect = requiresTonConnect(health);
-
-  const waitForDealState = async (predicate: (fresh: DealDto) => boolean) => {
-    for (let i = 0; i < POLL_ATTEMPTS; i += 1) {
-      const fresh = await refetchDeal();
-      if (fresh && predicate(fresh)) return;
-      await sleep(POLL_INTERVAL_MS);
-    }
-    throw new Error('Vault confirmation is still pending. Refresh the deal in a moment.');
-  };
 
   const validateCustomerWallet = () => {
     const expected = normalizeWalletAddress(deal.customer?.walletAddress ?? null);
@@ -224,7 +215,7 @@ function CustomerAcceptanceActions({
         : vaultRequestRemainderPayloadBase64(onChainDealId),
     });
     if (!sent) return;
-    await waitForDealState((fresh) => Boolean(fresh.remainderRequested) === expected);
+    await pollVaultDealState(refetchDeal, (fresh) => Boolean(fresh.remainderRequested) === expected);
   };
 
   const extendDeadline = async () => {
@@ -243,7 +234,7 @@ function CustomerAcceptanceActions({
       payload: vaultExtendDeadlinePayloadBase64(onChainDealId, nextDeadlineUnix),
     });
     if (!sent) return;
-    await waitForDealState((fresh) => {
+    await pollVaultDealState(refetchDeal, (fresh) => {
       const onChainDeadline = fresh.onChainDeadline ? new Date(fresh.onChainDeadline).getTime() : 0;
       return onChainDeadline >= nextDeadlineUnix * 1000;
     });
