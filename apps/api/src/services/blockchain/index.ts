@@ -81,7 +81,7 @@ function buildDeployParams(
   };
 }
 
-async function resolveExecutorWallet(
+export async function resolveExecutorWallet(
   deal: Deal & { executor: User | null },
 ): Promise<string | null> {
   if (deal.executor?.walletAddress) {
